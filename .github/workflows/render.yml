@@ -85,6 +85,16 @@ jobs:
           # build-film signature: <style> --aspect <a> --out <file> [--no-voice] [--skip-qa]
           node core/build-film.mjs "${{ inputs.style }}" --aspect "${{ inputs.aspect }}" --out "out/video.mp4" $AUDIO_FLAG $QA_FLAG
 
+      - name: Compress video (reduce file size)
+        run: |
+          if [ -f out/video.mp4 ]; then
+            ffmpeg -y -i out/video.mp4 -c:v libx264 -preset medium -crf 24 \
+              -vf "scale=1080:1920" -c:a aac -b:a 128k -movflags +faststart \
+              out/video_tmp.mp4
+            mv out/video_tmp.mp4 out/video.mp4
+          fi
+          ls -lah out/
+
       - name: List outputs
         run: ls -lah out/
 
