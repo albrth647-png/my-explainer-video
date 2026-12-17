@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mochilas Caseras</title>
+  <style>
+    html, body { margin:0; padding:0; width:100%; height:100%; background:#F4EDE4; overflow:hidden; }
+    canvas { display:block; width:100%; height:100%; }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const W = 1080, H = 1920;
+const canvas = document.getElementById('c');
+canvas.width = W; canvas.height = H;
+const ctx = canvas.getContext('2d');
+
+const PHOTOS = [
+  'IMG_20261217_090442.jpg',
+  'IMG_20261217_090447.jpg',
+  'IMG_20261217_090452.jpg',
+  'IMG_20261217_090502.jpg',
+  'IMG_20261217_090509.jpg',
+];
+const CAPTIONS = [
+  'Diseno unico, hecho a mano',
+  'Materiales resistentes y duraderos',
+  'Comodidad para el dia a dia',
+  'Colores que expresan tu estilo',
+  'Cada mochila es unica',
+];
+// segments: [start, end] in seconds
+const INTRO = [0, 3];
+const PHOTO_SEGS = [[3,7],[7,11],[11,15],[15,19],[19,22]];
+const OUTRO = [22, 24];
+const DUR = 24;
+
+const images = [];
+let loaded = 0;
+PHOTOS.forEach((src, i) => {
+  const img = new Image();
+  img.onload = () => { loaded++; if (loaded === PHOTOS.length) window.READY = true; };
+  img.onerror = () => { loaded++; if (loaded === PHOTOS.length) window.READY = true; };
+  img.src = '/' + src;
+  images.push(img);
+});
+// fallback ready
+setTimeout(() => { window.READY = true; }, 8000);
+
+let t = 0;
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function easeInOut(x){ return x<0.5 ? 2*x*x : 1 - Math.pow(-2*x+2,2)/2; }
+
+function drawBg(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#F4EDE4');
+  g.addColorStop(1,'#E8DCCF');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+}
+
+function drawVignette(){
+  const g = ctx.createRadialGradient(W/2,H/2,H*0.35, W/2,H/2,H*0.85);
+  g.addColorStop(0,'rgba(0,0,0,0)');
+  g.addColorStop(1,'rgba(0,0,0,0.25)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+}
+
+function drawPhoto(idx, alpha, kenBurn){
+  const img = images[idx];
+  if (!img || !img.complete) return;
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  // cover scale
+  let scale = Math.max(W/iw, H/ih);
+  scale *= (1 + 0.12 * kenBurn);
+  const dw = iw * scale, dh = ih * scale;
+  const dx = (W - dw)/2;
+  const dy = (H - dh)/2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+function drawText(text, alpha, y, size, color, weight){
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = (weight||'700') + ' ' + size + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = color || '#2A1F17';
+  ctx.fillText(text, W/2, y);
+  ctx.restore();
+}
+
+function drawSegmentPhoto(i, time){
+  const [s,e] = PHOTO_SEGS[i];
+  // fade in/out
+  let a = 0;
+  const fade = 0.45;
+  if (time < s - fade) a = 0;
+  else if (time < s) a = (time - (s - fade)) / fade;
+  else if (time <= e - fade) a = 1;
+  else if (time <= e) a = 1 - (time - (e - fade)) / fade;
+  else a = 0;
+  a = clamp(a, 0, 1);
+  const prog = clamp((time - s) / (e - s), 0, 1);
+  const kb = easeInOut(prog);
+  // dim overlay for text readability
+  if (a > 0) {
+    drawPhoto(i, a, kb);
+    // gradient bottom
+    const g = ctx.createLinearGradient(0, H*0.55, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+    ctx.restore();
+    // caption
+    const capAlpha = clamp((time - s - 0.2) / 0.4, 0, 1) * clamp(1 - (time - (e - 0.6)) / 0.4, 0, 1);
+    drawText(CAPTIONS[i], capAlpha, H*0.78, 56, '#FFFFFF', '700');
+  }
+  return a;
+}
+
+function render(){
+  drawBg();
+  // intro
+  if (t < INTRO[1]) {
+    const a = clamp(t / 1.2, 0, 1) * clamp(1 - (t - 2.2) / 0.8, 0, 1);
+    drawText('Mochilas Caseras', a, H*0.42, 92, '#2A1F17', '800');
+    drawText('Hechas a mano, con carino', a*0.8, H*0.5, 40, '#6B4F3A', '500');
+  }
+  // photos
+  for (let i = 0; i < PHOTOS.length; i++) {
+    drawSegmentPhoto(i, t);
+  }
+  // outro
+  if (t >= OUTRO[0]) {
+    const a = clamp((t - OUTRO[0]) / 0.8, 0, 1);
+    // overlay
+    ctx.save();
+    ctx.globalAlpha = a * 0.75;
+    ctx.fillStyle = '#2A1F17';
+    ctx.fillRect(0,0,W,H);
+    ctx.restore();
+    drawText('Hechas a mano.', a, H*0.4, 76, '#F4EDE4', '800');
+    drawText('Pide la tuya', a, H*0.5, 52, '#D9A86C', '700');
+    drawText('Mochilas Caseras', a*0.7, H*0.9, 34, '#F4EDE4', '500');
+  }
+  drawVignette();
+}
+
+window.seekTo = function(sec){ t = sec; render(); };
+window.DUR = DUR;
+window.EXPLAINER_META = {
+  id: 'mochilas-caseras',
+  title: 'Mochilas Caseras',
+  duration: DUR,
+  bgm: 'bento_warm',
+  narration: 'Mochilas caseras. Diseno unico, hecho a mano. Materiales resistentes y duraderos. Comodidad para el dia a dia. Colores que expresan tu estilo. Cada mochila es unica. Hechas a mano. Pide la tuya.',
+  lang: 'es',
+  events: [
+    [0.3,'chime'],[3,'whoosh'],[3.4,'pop'],[7,'whoosh'],[7.4,'pop'],
+    [11,'whoosh'],[11.4,'pop'],[15,'whoosh'],[15.4,'pop'],
+    [19,'whoosh'],[19.4,'pop'],[22,'riser'],[23,'chime']
+  ].map(([tt,sfx]) => ({t:tt, sfx})),
+};
+window.EV = window.EXPLAINER_META.events;
+window.READY = false;
+// render first frame once ready
+const _origReady = Object.getOwnPropertyDescriptor(window, 'READY');
+// trigger initial
+setTimeout(() => { if (!window.READY) window.READY = true; render(); }, 100);
+</script>
+</body>
+</html>
