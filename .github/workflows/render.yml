@@ -52,7 +52,7 @@ jobs:
       - name: Install Python deps
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install edge-tts numpy scipy
+          python3 -m pip install edge-tts numpy scipy pillow
 
       - name: Install npm deps
         run: npm ci
