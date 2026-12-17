@@ -24,6 +24,15 @@ on:
           - "true"
           - "false"
 
+      skip_qa:
+        description: "Skip readcheck QA (for custom scenes)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -71,8 +80,10 @@ jobs:
           mkdir -p out
           AUDIO_FLAG=""
           if [ "${{ inputs.audio }}" = "false" ]; then AUDIO_FLAG="--no-voice"; fi
-          # build-film signature: <style> --aspect <a> --out <file> [--no-voice]
-          node core/build-film.mjs "${{ inputs.style }}" --aspect "${{ inputs.aspect }}" --out "out/video.mp4" $AUDIO_FLAG
+          QA_FLAG=""
+          if [ "${{ inputs.skip_qa }}" = "true" ]; then QA_FLAG="--skip-qa"; fi
+          # build-film signature: <style> --aspect <a> --out <file> [--no-voice] [--skip-qa]
+          node core/build-film.mjs "${{ inputs.style }}" --aspect "${{ inputs.aspect }}" --out "out/video.mp4" $AUDIO_FLAG $QA_FLAG
 
       - name: List outputs
         run: ls -lah out/
