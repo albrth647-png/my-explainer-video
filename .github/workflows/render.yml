@@ -1,0 +1,85 @@
+name: Render Explainer Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      style:
+        description: "Style slug to render"
+        required: true
+        default: "kurzgesagt-cosmos"
+      aspect:
+        description: "Aspect ratio"
+        required: true
+        default: "9:16"
+        type: choice
+        options:
+          - "9:16"
+          - "16:9"
+      audio:
+        description: "Full audio (TTS + BGM + SFX)"
+        required: true
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install system deps (chromium, ffmpeg, python)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            chromium-browser ffmpeg python3 python3-pip python3-venv \
+            fonts-dejavu-core fonts-liberation
+          # fallback package names
+          if ! command -v chromium-browser >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            sudo apt-get install -y chromium || true
+          fi
+
+      - name: Install Python deps
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install edge-tts numpy scipy
+
+      - name: Install npm deps
+        run: npm ci
+
+      - name: Verify chromium
+        run: |
+          ls -la /usr/bin/chromium* /usr/bin/google-chrome* 2>/dev/null || true
+          export CHROME_PATH=$(command -v chromium-browser || command -v chromium || command -v google-chrome || echo /usr/bin/chromium)
+          echo "CHROME_PATH=$CHROME_PATH"
+          echo "CHROME_PATH=$CHROME_PATH" >> $GITHUB_ENV
+
+      - name: Render video
+        env:
+          CHROME_PATH: ${{ env.CHROME_PATH }}
+        run: |
+          mkdir -p out
+          AUDIO_FLAG=""
+          if [ "${{ inputs.audio }}" = "false" ]; then AUDIO_FLAG="--no-voice"; fi
+          # build-film signature: <style> --aspect <a> --out <file> [--no-voice]
+          node core/build-film.mjs "${{ inputs.style }}" --aspect "${{ inputs.aspect }}" --out "out/video.mp4" $AUDIO_FLAG
+
+      - name: List outputs
+        run: ls -lah out/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ inputs.style }}-${{ inputs.aspect }}
+          path: out/
+          retention-days: 14
