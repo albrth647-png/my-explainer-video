@@ -46,8 +46,7 @@ const imagePromises = PHOTOS.map((src, i) => new Promise((resolve) => {
   // if cached/complete already
   if (img.complete) { images[i] = img; resolve(); }
 }));
-Promise.all(imagePromises).then(() => { window.READY = true; });
-setTimeout(() => { window.READY = true; }, 5000);
+window.READY = true;
 
 let t = 0;
 function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
@@ -166,7 +165,7 @@ window.EXPLAINER_META = {
   ].map(([tt,sfx]) => ({t:tt, sfx})),
 };
 window.EV = window.EXPLAINER_META.events;
-window.READY = false;
+window.READY = true;
 // define remaining constants that head referenced
 
 render();
