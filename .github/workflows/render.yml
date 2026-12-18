@@ -196,15 +196,7 @@ jobs:
         if: ${{ env.ENGINE != 'manimgx' && env.ENGINE != 'hybrid' && env.TEMPLATE == 'product-hero' }}
         run: |
           # Fallback: si el template no es product-hero, usar product-hero
-          python3 -c "
-import json, pathlib, os
-vid = os.environ['VIDEO_ID']
-p = pathlib.Path('work/' + vid + '/job.json')
-job = json.loads(p.read_text())
-if job.get('template') not in ('product-hero', 'product-3d'):
-    job['template'] = 'product-hero'
-p.write_text(json.dumps(job, ensure_ascii=False, indent=2))
-"
+          python3 -c 'import json, pathlib, os; vid=os.environ["VIDEO_ID"]; p=pathlib.Path("work/"+vid+"/job.json"); j=json.loads(p.read_text()); j["template"]="product-hero" if j.get("template") not in ("product-hero","product-3d") else j.get("template"); p.write_text(json.dumps(j,ensure_ascii=False,indent=2))' 
           node core/product/build-product.mjs \
             --job "work/${VIDEO_ID}/job.json" \
             --out-dir "work/${VIDEO_ID}" \
