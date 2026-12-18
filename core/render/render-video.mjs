@@ -164,6 +164,8 @@ export async function renderExplainer({
         "18",
         "-pix_fmt",
         "yuv420p",
+        "-color_range",
+        "tv",
         "-movflags",
         "+faststart",
         tmpSilent

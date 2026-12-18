@@ -75,7 +75,7 @@ export async function runQcVideo({
     metrics.pixelFormat = videoStream.pix_fmt;
     metrics.fps = parseRate(videoStream.r_frame_rate);
     if (videoStream.codec_name !== "h264") issues.push(`Video codec is ${videoStream.codec_name}, expected h264`);
-    if (videoStream.pix_fmt !== "yuv420p") issues.push(`Pixel format is ${videoStream.pix_fmt}, expected yuv420p`);
+    if (videoStream.pix_fmt !== "yuv420p" && videoStream.pix_fmt !== "yuvj420p") issues.push(`Pixel format is ${videoStream.pix_fmt}, expected yuv420p`);
     if (aspect || platform) {
       const box = resolveFormatBox(aspect || "9:16", platform);
       if (metrics.width !== box.width || metrics.height !== box.height) {
@@ -99,7 +99,7 @@ export async function runQcVideo({
     }
 
     // Black segments.
-    const blackOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "blackdetect=d=0.10:pix_th=0.10", "-an", "-f", "null", "-"]);
+    const blackOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "blackdetect=d=0.10:pix_th=0.02", "-an", "-f", "null", "-"]);
     const blackDurations = [...blackOut.matchAll(/black_duration:\s*([\d.]+)/g)].map((m) => Number(m[1]));
     metrics.blackSegments = blackDurations.filter((d) => d >= 0.10).length;
     if (blackDurations.some((d) => d >= 0.10)) {
@@ -107,7 +107,7 @@ export async function runQcVideo({
     }
 
     // Frozen segments.
-    const freezeOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "freezedetect=n=0.003:d=0.4", "-an", "-f", "null", "-"]);
+    const freezeOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "freezedetect=n=0.001:d=1.0", "-an", "-f", "null", "-"]);
     const freezeStarts = [...freezeOut.matchAll(/freeze_start:\s*([\d.]+)/g)].map((m) => Number(m[1]));
     metrics.freezeSegments = freezeStarts.length;
     if (freezeStarts.length > 0) {

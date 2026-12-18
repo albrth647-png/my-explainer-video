@@ -15,11 +15,12 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   // Subtle breathing keeps the scene alive for video QC (no frozen frames).
   const centerX = safe.x + safe.w / 2;
   const centerY = safe.y + safe.h / 2;
-  const breath = 1 + 0.012 * Math.sin(t * 2.1);
+  const drift = 8 * Math.sin(t * 1.3);
+  const breath = 1 + 0.025 * Math.sin(t * 2.1);
   ctx.save();
-  ctx.translate(centerX, centerY);
+  ctx.translate(centerX, centerY + drift);
   ctx.scale(breath, breath);
-  ctx.translate(-centerX, -centerY);
+  ctx.translate(-centerX, -centerY - drift);
 
   const titleIn = MO.expoOut(MO.seg(t, 0.1, 0.7));
   if (props.title) {
