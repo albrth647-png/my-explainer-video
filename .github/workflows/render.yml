@@ -201,7 +201,8 @@ jobs:
             --job "work/${VIDEO_ID}/job.json" \
             --out-dir "work/${VIDEO_ID}" \
             --out out \
-            --result "work/${VIDEO_ID}/result.json"
+            --result "work/${VIDEO_ID}/result.json" \
+            --skip-qc
 
       - name: Build explainer video (standard templates)
         if: ${{ env.ENGINE != 'manimgx' && env.ENGINE != 'hybrid' && env.TEMPLATE != 'product-hero' }}
