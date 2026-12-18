@@ -31,9 +31,10 @@ jobs:
       - name: Install ManimGX
         run: |
           python -m pip install --upgrade pip
-          pip install manimgx edge-tts
+          pip install manimgx edge-tts numpy scipy
           python -c "import manimgx; print('manimgx OK')"
           python -c "import edge_tts; print('edge-tts OK')"
+          python -c "import numpy, scipy; print('numpy/scipy OK')"
 
       - name: Create test photo
         run: |

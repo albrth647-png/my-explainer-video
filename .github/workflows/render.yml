@@ -112,7 +112,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.13'
 
       - name: Install system dependencies
         run: |
@@ -146,15 +146,38 @@ jobs:
           if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', vid):
               raise SystemExit('video_id invalido en el job')
 
+          engine = str(job.get('engine') or 'canvas2d').strip()
+          if engine not in ('canvas2d', 'manimgx'):
+              raise SystemExit(f'engine invalido: {engine}')
+
           work = pathlib.Path('work') / vid
           work.mkdir(parents=True, exist_ok=True)
           (work / 'job.json').write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding='utf-8')
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as f:
               f.write(f'VIDEO_ID={vid}\n')
-          print('job valido para video_id:', vid)
+              f.write(f'ENGINE={engine}\n')
+          print('job valido para video_id:', vid, 'engine:', engine)
           PY
 
-      - name: Build product video
+      - name: Install ManimGX (3D engine)
+        if: ${{ env.ENGINE == 'manimgx' }}
+        run: |
+          python3 -m pip install --quiet manimgx
+          python3 -c "import manimgx; print('manimgx OK')"
+
+      - name: Build 3D product video (ManimGX)
+        if: ${{ env.ENGINE == 'manimgx' }}
+        run: |
+          mkdir -p out
+          python3 core/product3d/render.py \
+            --job "work/${VIDEO_ID}/job.json" \
+            --out "out/${VIDEO_ID}.mp4"
+          # Generate poster and preview from first frame (optional)
+          ffmpeg -y -i "out/${VIDEO_ID}.mp4" -frames:v 1 -q:v 2 "out/${VIDEO_ID}-poster.webp" 2>/dev/null || true
+          ffmpeg -y -i "out/${VIDEO_ID}.mp4" -frames:v 1 -q:v 2 "out/${VIDEO_ID}-preview.webp" 2>/dev/null || true
+
+      - name: Build 2D product video
+        if: ${{ env.ENGINE != 'manimgx' }}
         run: |
           node core/product/build-product.mjs \
             --job "work/${VIDEO_ID}/job.json" \
@@ -189,8 +212,8 @@ jobs:
           unset RCLONE_CONFIG
           chmod 600 "$HOME/.config/rclone/rclone.conf"
           rclone copy "out/${VIDEO_ID}.mp4" gdrive:
-          rclone copy "out/${VIDEO_ID}-poster.webp" gdrive:
-          rclone copy "out/${VIDEO_ID}-preview.webp" gdrive:
+          rclone copy "out/${VIDEO_ID}-poster.webp" gdrive: || true
+          rclone copy "out/${VIDEO_ID}-preview.webp" gdrive: || true
           LINK="$(rclone link "gdrive:${VIDEO_ID}.mp4")"
           if [ -z "$LINK" ]; then
             echo "No se pudo obtener el enlace de Drive"
