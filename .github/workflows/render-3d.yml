@@ -27,9 +27,9 @@ jobs:
           pip install manimgx
           python -c "import manimgx; print('manimgx OK')"
 
-      - name: Download test photo
+      - name: Create test photo
         run: |
-          curl -sL -o /tmp/photo.jpg "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/240px-PNG_transparency_demonstration_1.png"
+          python -c "from PIL import Image; Image.new('RGB',(256,256),'red').save('/tmp/photo.jpg')"
           ls -lh /tmp/photo.jpg
 
       - name: Create test job
