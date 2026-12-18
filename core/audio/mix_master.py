@@ -163,7 +163,8 @@ def build_master_mix(
                 measured = json.loads(json_match.group(0))
             except Exception:
                 measured = {}
-        # Pass 2: apply with measured values (no offset to avoid hot peaks)
+        # Pass 2: apply with measured values + offset to reach target, TP=-2.0 for headroom
+        # Add alimiter to prevent hot peaks from exceeding -1 dBTP
         if measured.get("input_i"):
             af = (
                 f"loudnorm=I=-14:TP=-2.0:LRA=11:"
@@ -171,10 +172,12 @@ def build_master_mix(
                 f"measured_TP={measured['input_tp']}:"
                 f"measured_LRA={measured['input_lra']}:"
                 f"measured_thresh={measured['input_thresh']}:"
-                f"linear=true"
+                f"offset={measured.get('target_offset', 0)}:"
+                f"linear=true,"
+                f"alimiter=limit=0.891:attack=5:release=50"
             )
         else:
-            af = "loudnorm=I=-14:TP=-2.0:LRA=11"
+            af = "loudnorm=I=-14:TP=-2.0:LRA=11,alimiter=limit=0.891:attack=5:release=50"
         subprocess.run([
             "ffmpeg",
             "-y",
