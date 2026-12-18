@@ -1,4 +1,4 @@
-import { assertLibs, cameraTransform, withCameraTransform, drawPhotoContain, drawGroundShadow } from "../../lib/adapters/explainer.js";
+import { assertLibs, cameraTransform, withCameraTransform, drawPhotoContain, drawPhotoCover, drawGroundShadow } from "../../lib/adapters/explainer.js";
 import { validate } from "./schema.js";
 
 export const name = "ProductHero";
