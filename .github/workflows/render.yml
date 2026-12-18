@@ -204,10 +204,19 @@ jobs:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           DRIVE_LINK: ${{ env.DRIVE_LINK }}
         run: |
+          WIDTH=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "out/${VIDEO_ID}.mp4")
+          HEIGHT=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "out/${VIDEO_ID}.mp4")
+          DURATION=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "out/${VIDEO_ID}.mp4")
+          FILESIZE=$(stat -c %s "out/${VIDEO_ID}.mp4")
           node core/product/callback.mjs \
             --video-id "$VIDEO_ID" \
             --status done \
-            --drive-link "$DRIVE_LINK"
+            --drive-link "$DRIVE_LINK" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --duration-seconds "$DURATION" \
+            --file-size "$FILESIZE" \
+            --content-type video/mp4
 
       - name: Callback failed
         if: ${{ failure() && !inputs.dry_run }}

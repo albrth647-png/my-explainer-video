@@ -30,6 +30,11 @@ export async function sendRenderCallback({
   errorMessage = "",
   progress = status === "done" ? 100 : 0,
   stage = status === "done" ? "done" : "failed",
+  width,
+  height,
+  durationSeconds,
+  fileSize,
+  contentType,
   fetchImpl = fetch,
 } = {}) {
   const base = requireHttpUrl(workerUrl || process.env.WORKER_URL || "", "WORKER_URL");
@@ -40,7 +45,17 @@ export async function sendRenderCallback({
   if (status === "done" && !driveLink) throw new Error("driveLink is required when status=done");
 
   const payload = status === "done"
-    ? { status: "done", drive_link: driveLink, progress: 100, stage }
+    ? {
+        status: "done",
+        drive_link: driveLink,
+        progress: 100,
+        stage,
+        ...(width !== undefined ? { width: Number(width) } : {}),
+        ...(height !== undefined ? { height: Number(height) } : {}),
+        ...(durationSeconds !== undefined ? { duration_seconds: Number(durationSeconds) } : {}),
+        ...(fileSize !== undefined ? { file_size: Number(fileSize) } : {}),
+        ...(contentType ? { content_type: String(contentType) } : {}),
+      }
     : { status: "failed", error_message: String(errorMessage || "render failed").slice(0, 300), progress: 0, stage };
 
   const endpoint = `${base}/api/videos/${encodeURIComponent(id)}/complete`;
@@ -89,6 +104,11 @@ if (isDirectCliRun(import.meta.url)) {
       status: getOpt(args, "--status", "done"),
       driveLink: getOpt(args, "--drive-link", ""),
       errorMessage,
+      width: getOpt(args, "--width"),
+      height: getOpt(args, "--height"),
+      durationSeconds: getOpt(args, "--duration-seconds"),
+      fileSize: getOpt(args, "--file-size"),
+      contentType: getOpt(args, "--content-type"),
     });
     console.log(JSON.stringify(res));
   } catch (err) {
