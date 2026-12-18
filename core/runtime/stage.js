@@ -493,7 +493,7 @@ export class ExplainerStage {
     ctx.font = `700 ${size}px Inter, -apple-system, sans-serif`;
     const text = active.text;
     const cx = this.safe.x + this.safe.w / 2;
-    const maxW = this.safe.w - 48;
+    const maxW = this.safe.w - 64;
     const tw = Math.min(maxW, ctx.measureText(text).width);
     const padX = 28;
     const padY = 14;
