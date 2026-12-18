@@ -1,0 +1,47 @@
+{
+  "video_id": "vid_demo_producto",
+  "template": "product-hero",
+  "product": {
+    "title": "Cafetera portátil",
+    "price": "$499",
+    "compareAt": "$699",
+    "benefits": [
+      "Café caliente en 60 segundos",
+      "Cabe en cualquier mochila",
+      "Limpieza sin complicaciones"
+    ],
+    "cta": "Compra ahora",
+    "hook": "Tu café, donde estés",
+    "rating": 4.8,
+    "reviews": "2,300 reseñas verificadas",
+    "benefitTitle": "Hecha para tu día a día",
+    "featureTitle": "Detalle que marca la diferencia",
+    "featureDetail": "Acabado resistente y fácil de limpiar.",
+    "brand": "ReelVidra"
+  },
+  "photos": [
+    {
+      "path": "core/product/examples/producto.png",
+      "cutout": true
+    }
+  ],
+  "palette": {
+    "bg": "#0B1020",
+    "accent": "#22D3EE",
+    "text": "#FFFFFF"
+  },
+  "voice": "es-MX-DaliaNeural",
+  "lang": "es",
+  "script": "¿Tu café se enfría antes de llegar al trabajo? Esta cafetera te da café caliente en sesenta segundos. Cabe en tu mochila y se limpia fácil. Pídela hoy.",
+  "duration": 15,
+  "fps": 30,
+  "size": [1080, 1920],
+  "music": "editorial_pulse",
+  "platform": "tiktok",
+  "aspect": "9:16",
+  "events": [
+    { "t": 0.4, "sfx": "whoosh", "gain": 0.5 },
+    { "t": 2.2, "sfx": "pop", "gain": 0.45 },
+    { "t": 12.4, "sfx": "chime", "gain": 0.4 }
+  ]
+}

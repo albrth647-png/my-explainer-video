@@ -1,106 +1,224 @@
-name: Render Explainer Video
+name: Render product video
 
 on:
   workflow_dispatch:
     inputs:
-      style:
-        description: "Style slug to render"
-        required: true
-        default: "kurzgesagt-cosmos"
-      aspect:
-        description: "Aspect ratio"
-        required: true
-        default: "9:16"
-        type: choice
-        options:
-          - "9:16"
-          - "16:9"
-      audio:
-        description: "Full audio (TTS + BGM + SFX)"
-        required: true
-        default: "true"
-        type: choice
-        options:
-          - "true"
-          - "false"
-
-      skip_qa:
-        description: "Skip readcheck QA (for custom scenes)"
+      jobs:
+        description: 'JSON array de jobs (máximo 10) o un solo objeto job'
         required: false
-        default: "false"
-        type: choice
-        options:
-          - "false"
-          - "true"
+        type: string
+      job_file:
+        description: 'Ruta en el repo de un JSON de job o array de jobs (alternativa a jobs)'
+        required: false
+        default: 'core/product/examples/job.example.json'
+        type: string
+      dry_run:
+        description: 'Modo de prueba: no sube a Drive ni llama al Worker; publica el MP4 como artefacto de 1 dia'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-product-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  render:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node 22
+      - name: Build matrix
+        id: set
+        env:
+          JOBS_INPUT: ${{ inputs.jobs }}
+          JOB_FILE: ${{ inputs.job_file }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          raw_jobs = (os.environ.get('JOBS_INPUT') or '').strip()
+          job_file = (os.environ.get('JOB_FILE') or '').strip()
+          items = []
+
+          if raw_jobs:
+              try:
+                  parsed = json.loads(raw_jobs)
+              except Exception as exc:
+                  raise SystemExit(f'jobs no es JSON valido: {exc}')
+              items = parsed if isinstance(parsed, list) else [parsed]
+          elif job_file:
+              p = pathlib.Path(job_file)
+              if p.is_absolute() or '..' in p.parts:
+                  raise SystemExit('job_file debe ser una ruta relativa dentro del repo')
+              if not p.exists():
+                  raise SystemExit(f'job_file no existe: {job_file}')
+              try:
+                  parsed = json.loads(p.read_text(encoding='utf-8'))
+              except Exception as exc:
+                  raise SystemExit(f'job_file no es JSON valido: {exc}')
+              items = parsed if isinstance(parsed, list) else [parsed]
+          else:
+              raise SystemExit('Debes indicar jobs o job_file')
+
+          if not items:
+              raise SystemExit('No hay jobs para renderizar')
+          if len(items) > 10:
+              raise SystemExit('Se permiten como maximo 10 jobs por ejecucion')
+
+          include = []
+          for idx, job in enumerate(items):
+              if not isinstance(job, dict):
+                  raise SystemExit(f'jobs[{idx}] debe ser un objeto JSON')
+              vid = str(job.get('video_id') or '').strip()
+              include.append({
+                  'job_json': json.dumps(job, ensure_ascii=False),
+                  'video_id': vid,
+              })
+
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write('matrix=' + json.dumps({'include': include}, ensure_ascii=False) + '\n')
+          print(f'jobs en matrix: {len(include)}')
+          PY
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      WORKER_URL: ${{ vars.WORKER_URL || 'https://gat.relvidra.workers.dev' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
 
-      - name: Install system deps (chromium, ffmpeg, python)
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            chromium-browser ffmpeg python3 python3-pip python3-venv \
-            fonts-dejavu-core fonts-liberation
-          # fallback package names
-          if ! command -v chromium-browser >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
-            sudo apt-get install -y chromium || true
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg rclone fonts-dejavu-core
 
-      - name: Install Python deps
-        run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install edge-tts numpy scipy pillow
-
-      - name: Install npm deps
+      - name: Install Node dependencies
         run: npm ci
 
-      - name: Verify chromium
-        run: |
-          ls -la /usr/bin/chromium* /usr/bin/google-chrome* 2>/dev/null || true
-          export CHROME_PATH=$(command -v chromium-browser || command -v chromium || command -v google-chrome || echo /usr/bin/chromium)
-          echo "CHROME_PATH=$CHROME_PATH"
-          echo "CHROME_PATH=$CHROME_PATH" >> $GITHUB_ENV
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
 
-      - name: Render video
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet numpy scipy pillow edge-tts
+
+      - name: Install rembg (optional)
+        continue-on-error: true
+        run: python3 -m pip install --quiet "rembg[cpu]"
+
+      - name: Validate job
         env:
-          CHROME_PATH: ${{ env.CHROME_PATH }}
+          JOB_JSON: ${{ matrix.job_json }}
         run: |
-          mkdir -p out
-          AUDIO_FLAG=""
-          if [ "${{ inputs.audio }}" = "false" ]; then AUDIO_FLAG="--no-voice"; fi
-          QA_FLAG=""
-          if [ "${{ inputs.skip_qa }}" = "true" ]; then QA_FLAG="--skip-qa"; fi
-          # build-film signature: <style> --aspect <a> --out <file> [--no-voice] [--skip-qa]
-          node core/build-film.mjs "${{ inputs.style }}" --aspect "${{ inputs.aspect }}" --out "out/video.mp4" $AUDIO_FLAG $QA_FLAG
+          python3 - <<'PY'
+          import json, os, re, pathlib
 
-      - name: Compress video (reduce file size)
+          job = json.loads(os.environ.get('JOB_JSON') or '{}')
+          vid = str(job.get('video_id') or '').strip()
+          if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', vid):
+              raise SystemExit('video_id invalido en el job')
+
+          work = pathlib.Path('work') / vid
+          work.mkdir(parents=True, exist_ok=True)
+          (work / 'job.json').write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding='utf-8')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as f:
+              f.write(f'VIDEO_ID={vid}\n')
+          print('job valido para video_id:', vid)
+          PY
+
+      - name: Build product video
         run: |
-          if [ -f out/video.mp4 ]; then
-            ffmpeg -y -i out/video.mp4 -c:v libx264 -preset medium -crf 24 \
-              -vf "scale=1080:1920" -c:a aac -b:a 128k -movflags +faststart \
-              out/video_tmp.mp4
-            mv out/video_tmp.mp4 out/video.mp4
-          fi
-          ls -lah out/
+          node core/product/build-product.mjs \
+            --job "work/${VIDEO_ID}/job.json" \
+            --out-dir "work/${VIDEO_ID}" \
+            --out out \
+            --result "work/${VIDEO_ID}/result.json"
 
-      - name: List outputs
-        run: ls -lah out/
-
-      - name: Upload artifact
+      - name: Upload test artifact (dry run)
+        if: ${{ inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
-          name: video-${{ inputs.style }}
-          path: out/
-          retention-days: 14
+          name: render-${{ matrix.video_id }}
+          path: |
+            out/${{ matrix.video_id }}.mp4
+            out/${{ matrix.video_id }}-poster.webp
+            out/${{ matrix.video_id }}-preview.webp
+            work/${{ matrix.video_id }}/result.json
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Upload to Google Drive
+        if: ${{ !inputs.dry_run }}
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG }}
+        run: |
+          if [ -z "$RCLONE_CONFIG_B64" ]; then
+            echo "Falta el secreto RCLONE_CONFIG"
+            exit 1
+          fi
+          mkdir -p "$HOME/.config/rclone"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          rclone copy "out/${VIDEO_ID}.mp4" gdrive:
+          rclone copy "out/${VIDEO_ID}-poster.webp" gdrive:
+          rclone copy "out/${VIDEO_ID}-preview.webp" gdrive:
+          LINK="$(rclone link "gdrive:${VIDEO_ID}.mp4")"
+          if [ -z "$LINK" ]; then
+            echo "No se pudo obtener el enlace de Drive"
+            exit 1
+          fi
+          echo "DRIVE_LINK=$LINK" >> "$GITHUB_ENV"
+          echo "Video subido a Drive para ${VIDEO_ID}"
+
+      - name: Callback done
+        if: ${{ !inputs.dry_run }}
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          DRIVE_LINK: ${{ env.DRIVE_LINK }}
+        run: |
+          node core/product/callback.mjs \
+            --video-id "$VIDEO_ID" \
+            --status done \
+            --drive-link "$DRIVE_LINK"
+
+      - name: Callback failed
+        if: ${{ failure() && !inputs.dry_run }}
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+        run: |
+          if [ -n "$VIDEO_ID" ] && [ -n "$WORKER_TOKEN" ]; then
+            node core/product/callback.mjs \
+              --video-id "$VIDEO_ID" \
+              --status failed \
+              --error "Product render failed" || true
+          else
+            echo "Sin VIDEO_ID o WORKER_TOKEN; no se envia callback de fallo"
+          fi

@@ -11,12 +11,34 @@ Broadcast Audio Mixer & -14 LUFS Loudness Master:
 import argparse
 import json
 import os
+import re
 import subprocess
 import tempfile
 import wave
 import numpy as np
 from scipy import signal
 from synth_audio import SR, synth_bgm, synth_sfx, write_wav_stereo
+
+TARGET_LUFS = -14.0
+LUFS_TOLERANCE = 1.5
+TRUE_PEAK_MAX_DB = -0.8
+
+
+def measure_loudness(path: str) -> dict:
+    """Measure integrated loudness and true peak with FFmpeg EBU R128."""
+    res = subprocess.run([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", path,
+        "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-",
+    ], check=True, capture_output=True, text=True)
+    text = res.stderr
+    i_vals = re.findall(r"I:\s+(-?[\d.]+)\s+LUFS", text)
+    p_vals = re.findall(r"Peak:\s+(-?[\d.]+)\s+dBFS", text)
+    if not i_vals:
+        raise RuntimeError("Could not measure integrated loudness with FFmpeg ebur128")
+    return {
+        "lufs": float(i_vals[-1]),
+        "truePeakDb": float(p_vals[-1]) if p_vals else None,
+    }
 
 
 def read_wav_stereo(path: str) -> np.ndarray:
@@ -134,12 +156,24 @@ def build_master_mix(
         if os.path.exists(pre_wav):
             os.unlink(pre_wav)
 
+    loudness = measure_loudness(out_wav)
+    if abs(loudness["lufs"] - TARGET_LUFS) > LUFS_TOLERANCE:
+        raise RuntimeError(
+            f"Master loudness {loudness['lufs']:.2f} LUFS is outside {TARGET_LUFS} ± {LUFS_TOLERANCE} LUFS"
+        )
+    if loudness["truePeakDb"] is not None and loudness["truePeakDb"] > TRUE_PEAK_MAX_DB:
+        raise RuntimeError(
+            f"Master true peak {loudness['truePeakDb']:.2f} dBFS exceeds {TRUE_PEAK_MAX_DB} dBFS"
+        )
+
     return {
         "ok": True,
         "duration": round(duration, 3),
         "bgm": bgm_style,
         "sfxCount": placed_sfx,
         "hasVoice": voice_arr is not None,
+        "lufs": round(loudness["lufs"], 2),
+        "truePeakDb": round(loudness["truePeakDb"], 2) if loudness["truePeakDb"] is not None else None,
         "out": out_wav,
     }
 

@@ -6,23 +6,33 @@
 
 import { clamp, lerp, noise2D, withAlpha, Easing } from "./motion.js";
 import { mountPlayerHUD } from "./player.js";
+import {
+  ASPECT_PRESETS,
+  PLATFORM_PRESETS,
+  parseAspectParam,
+  normalizeAspect,
+  normalizePlatform,
+  isFormatSupported,
+  getDurationLimits,
+  resolveFormatBox,
+} from "./formats.js";
 
-export const ASPECT_PRESETS = {
-  "16:9": { width: 1920, height: 1080, safeX: 96, safeTop: 72, safeBottom: 92, isPortrait: false },
-  "9:16": { width: 1080, height: 1920, safeX: 72, safeTop: 140, safeBottom: 220, isPortrait: true },
+export {
+  ASPECT_PRESETS,
+  PLATFORM_PRESETS,
+  parseAspectParam,
+  normalizeAspect,
+  normalizePlatform,
+  isFormatSupported,
+  getDurationLimits,
+  resolveFormatBox,
 };
-
-export function parseAspectParam(raw) {
-  if (!raw) return "16:9";
-  const v = String(raw).toLowerCase().replace("x", ":");
-  if (v === "9:16" || v === "portrait" || v === "vertical" || v === "shorts") return "9:16";
-  return "16:9";
-}
 
 export class ExplainerStage {
   constructor(options = {}) {
     const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
     this.aspect = parseAspectParam(params.get("aspect") || options.aspect || "16:9");
+    this.platform = normalizePlatform(params.get("platform") || options.platform || "");
     this.captureMode = params.get("capture") === "1" || options.capture === true;
     this.minimalHud = params.get("hud") === "0";
     this.showSafeGuide = params.get("safe") === "1";
@@ -36,6 +46,7 @@ export class ExplainerStage {
       captions: options.captions || [],
       events: options.events || [],
       bg: options.bg || "#0B0F17",
+      platform: this.platform || options.platform || null,
     };
 
     this.container = options.container || document.body;
@@ -109,22 +120,13 @@ export class ExplainerStage {
   }
 
   _applyDimensions() {
-    const preset = ASPECT_PRESETS[this.aspect];
-    this.W = preset.width;
-    this.H = preset.height;
-    this.isPortrait = preset.isPortrait;
-    this.safe = {
-      x: preset.safeX,
-      y: preset.safeTop,
-      w: preset.width - preset.safeX * 2,
-      h: preset.height - preset.safeTop - preset.safeBottom,
-      left: preset.safeX,
-      right: preset.width - preset.safeX,
-      top: preset.safeTop,
-      bottom: preset.height - preset.safeBottom,
-    };
+    const box = resolveFormatBox(this.aspect, this.platform);
+    this.W = box.width;
+    this.H = box.height;
+    this.isPortrait = box.isPortrait;
+    this.safe = box.safe;
 
-    // Render crisp 1:1 logical video buffer (1920x1080 or 1080x1920)
+    // Render crisp 1:1 logical video buffer (format preset size)
     this.canvas.width = this.W;
     this.canvas.height = this.H;
     this.domLayer.style.width = `${this.W}px`;
@@ -158,6 +160,15 @@ export class ExplainerStage {
     const next = parseAspectParam(aspect);
     if (next === this.aspect) return;
     this.aspect = next;
+    this._applyDimensions();
+    this.seekTo(this.currentTime);
+  }
+
+  setPlatform(platform) {
+    const next = normalizePlatform(platform);
+    if (next === this.platform) return;
+    this.platform = next;
+    this.meta.platform = next || null;
     this._applyDimensions();
     this.seekTo(this.currentTime);
   }
@@ -196,6 +207,7 @@ export class ExplainerStage {
             x1: Math.round((r.right - wrapRect.left) * invScale),
             y1: Math.round((r.bottom - wrapRect.top) * invScale),
             alpha: Number(op.toFixed(2)),
+            color: st.color || "",
           });
         });
       }
@@ -203,6 +215,7 @@ export class ExplainerStage {
         id: this.meta.id,
         time: this.currentTime,
         aspect: this.aspect,
+        platform: this.platform || null,
         width: this.W,
         height: this.H,
         safe: this.safe,
@@ -346,6 +359,7 @@ export class ExplainerStage {
         x1: Math.round(Math.max(...xs)),
         y1: Math.round(Math.max(...ys)),
         alpha: Number(effectiveAlpha.toFixed(2)),
+        color,
       });
     }
 

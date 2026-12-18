@@ -11,9 +11,33 @@ import { spawn, execFileSync } from "node:child_process";
 import { startStaticServer, REPO_ROOT, isDirectCliRun, resolvePythonBin } from "./server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl } from "./browser.mjs";
 
+const FORMAT_DIMS = {
+  "16:9": { width: 1920, height: 1080 },
+  "9:16": { width: 1080, height: 1920 },
+  "4:5": { width: 1080, height: 1350 },
+  "1:1": { width: 1080, height: 1080 },
+};
+
+function normalizeAspect(raw) {
+  const v = String(raw || "9:16").toLowerCase().replace(/\s+/g, "").replace("x", ":");
+  if (["9:16", "portrait", "vertical", "shorts", "reels"].includes(v)) return "9:16";
+  if (["4:5", "feed"].includes(v)) return "4:5";
+  if (["1:1", "square"].includes(v)) return "1:1";
+  if (["16:9", "landscape", "horizontal"].includes(v)) return "16:9";
+  return "9:16";
+}
+
+function normalizePlatform(raw) {
+  const v = String(raw || "").trim().toLowerCase();
+  if (["tiktok", "tt"].includes(v)) return "tiktok";
+  if (["facebook", "fb", "meta", "reels", "instagram", "ig"].includes(v)) return "facebook";
+  if (["youtube", "yt", "shorts"].includes(v)) return "youtube";
+  return "";
+}
+
 export async function renderExplainer({
   target,
-  aspect = "16:9",
+  aspect = "9:16",
   fps = 30,
   duration = null,
   startTime = 0,
@@ -29,15 +53,17 @@ export async function renderExplainer({
   posterWidth = 960,
   audioPath = null,
   browserInstance = null,
+  platform = "",
 } = {}) {
   const resolved = resolveTargetUrl(target, "", REPO_ROOT);
   const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: resolved.extraMount });
   const ownBrowser = !browserInstance;
   const browser = browserInstance || (await launchHeadlessBrowser());
 
-  const normAspect = aspect.replace("x", ":") === "9:16" ? "9:16" : "16:9";
-  const baseW = normAspect === "9:16" ? 1080 : 1920;
-  const baseH = normAspect === "9:16" ? 1920 : 1080;
+  const normAspect = normalizeAspect(aspect);
+  const dims = FORMAT_DIMS[normAspect] || FORMAT_DIMS["9:16"];
+  const baseW = dims.width;
+  const baseH = dims.height;
   const viewW = Math.round(baseW * scale);
   const viewH = Math.round(baseH * scale);
 
@@ -48,7 +74,8 @@ export async function renderExplainer({
     });
     const page = await context.newPage();
     const extraQ = resolved.extraQuery ? `&${resolved.extraQuery}` : "";
-    const fullUrl = `${srv.baseUrl}${resolved.urlPath}?aspect=${encodeURIComponent(normAspect)}&capture=1${extraQ}`;
+    const platformQ = platform ? `&platform=${encodeURIComponent(normalizePlatform(platform))}` : "";
+    const fullUrl = `${srv.baseUrl}${resolved.urlPath}?aspect=${encodeURIComponent(normAspect)}&capture=1${platformQ}${extraQ}`;
     await page.goto(fullUrl, { waitUntil: "networkidle", timeout: 30000 });
     await page.waitForFunction(() => window.READY === true && typeof window.seekTo === "function", null, {
       timeout: 15000,
@@ -183,7 +210,12 @@ export async function renderExplainer({
           "aac",
           "-b:a",
           "192k",
-          "-shortest",
+          "-ar",
+          "48000",
+          "-ac",
+          "2",
+          "-t",
+          String(Number(totalDur).toFixed(3)),
           "-movflags",
           "+faststart",
           absOut,
@@ -252,7 +284,8 @@ if (isDirectCliRun(import.meta.url)) {
   if (!args.length || args.includes("--help") || args.includes("-h")) {
     console.log(`Usage: node core/render/render-video.mjs <style-or-html> [options]
 Options:
-  --aspect <16:9|9:16>    Canvas aspect ratio (default: 16:9)
+  --aspect <9:16|4:5|1:1|16:9>    Canvas format (default: 9:16)
+  --platform <tiktok|facebook|youtube>    Safe-area profile
   --fps <number>          Video frame rate (default: 30)
   --duration <sec>        Override render duration in seconds
   --scale <number>        Viewport scale factor (default: 1)
@@ -278,7 +311,8 @@ Options:
 
   renderExplainer({
     target,
-    aspect: getOpt("--aspect", "16:9"),
+    aspect: getOpt("--aspect", "9:16"),
+    platform: getOpt("--platform", ""),
     fps: Number(getOpt("--fps", "30")),
     duration: getOpt("--duration") ? Number(getOpt("--duration")) : null,
     scale: Number(getOpt("--scale", "1")),
