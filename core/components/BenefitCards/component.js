@@ -12,6 +12,10 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
 
   drawBackdrop(stage, { bg: props.bg, accent: props.accent, variant: "glow" });
 
+  const { W, H } = stage;
+  // Animated accent glow for a livelier card stack.
+  SH.glow(ctx, W * 0.5, H * 0.35, Math.max(W, H) * 0.4, props.accent, 0.1 + 0.08 * Math.sin(t * 1.6));
+
   // Subtle breathing keeps the scene alive for video QC (no frozen frames).
   const centerX = safe.x + safe.w / 2;
   const centerY = safe.y + safe.h / 2;
