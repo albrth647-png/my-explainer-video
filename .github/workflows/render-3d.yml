@@ -27,6 +27,11 @@ jobs:
           pip install manimgx
           python -c "import manimgx; print('manimgx OK')"
 
+      - name: Download test photo
+        run: |
+          curl -sL -o /tmp/photo.jpg "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/240px-PNG_transparency_demonstration_1.png"
+          ls -lh /tmp/photo.jpg
+
       - name: Create test job
         run: |
           cat > /tmp/job.json <<'EOF'
@@ -42,6 +47,8 @@ jobs:
           EOF
 
       - name: Render
+        env:
+          PHOTO_PATH: /tmp/photo.jpg
         run: |
           START=$(date +%s)
           python core/product3d/render.py --job /tmp/job.json --out /tmp/out.mp4
