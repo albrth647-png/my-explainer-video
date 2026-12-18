@@ -46,3 +46,7 @@ SOFTWARE.
 
 - **playwright-core** — Apache-2.0 (Chromium headless para captura cuadro por cuadro).
 - **FFmpeg** — binario del sistema en GitHub Actions. El build con libx264 suele ser GPL; el SaaS solo lo ejecuta, no distribuye el binario.
+
+## Motor 3D opcional (ManimGX)
+
+- **ManimGX** — MIT (código propio), repo https://github.com/academa-labs/manimgx. Motor en Rust sobre wgpu. Los wheels nativos incluyen x264 y son GPL-3.0-or-later. Se instala solo en GitHub Actions; no se commitean binarios ni wheels. Uso sujeto a revisión legal (OQ-MGX-1).

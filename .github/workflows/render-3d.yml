@@ -1,0 +1,57 @@
+name: render-3d (Phase A technical test)
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: "Duration in seconds"
+        required: false
+        default: "3"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install ManimGX
+        run: |
+          python -m pip install --upgrade pip
+          pip install manimgx
+          python -c "import manimgx; print('manimgx OK')"
+
+      - name: Create test job
+        run: |
+          cat > /tmp/job.json <<'EOF'
+          {
+            "video_id": "test-3d",
+            "engine": "manimgx",
+            "template": "product-3d",
+            "duration": 3,
+            "fps": 30,
+            "size": [1080, 1920],
+            "product3d": { "shape": "box", "material": "plastic" }
+          }
+          EOF
+
+      - name: Render
+        run: |
+          START=$(date +%s)
+          python core/product3d/render.py --job /tmp/job.json --out /tmp/out.mp4
+          END=$(date +%s)
+          echo "ELAPSED=$((END-START)) seconds"
+          ls -lh /tmp/out.mp4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-3d-test
+          path: /tmp/out.mp4
+          retention-days: 7
