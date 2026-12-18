@@ -133,6 +133,7 @@ def main():
             "-i", audio_path,
             "-c:v", "copy",
             "-c:a", "aac",
+            "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
             "-shortest",
             args.out,
         ]
