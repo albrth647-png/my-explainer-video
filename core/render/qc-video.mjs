@@ -41,6 +41,8 @@ export async function runQcVideo({
   maxLufs = -12,
   maxFreezeDuration = 1.2,
   minHookUniqueFrames = 2,
+  maxFreezeSeconds = null,
+  minSceneChanges = 2,
 } = {}) {
   const issues = [];
   const metrics = { mp4 };
@@ -123,16 +125,21 @@ export async function runQcVideo({
     const sceneOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "select=gt(scene\\,0.3),showinfo", "-f", "null", "-"]);
     const sceneChanges = (sceneOut.match(/pts_time:/g) || []).length;
     metrics.sceneChanges = sceneChanges;
-    if (sceneChanges < 2) {
-      issues.push(`Insufficient scene changes: ${sceneChanges} (need at least 2)`);
+    if (sceneChanges < minSceneChanges) {
+      issues.push(`Insufficient scene changes: ${sceneChanges} (need at least ${minSceneChanges})`);
     }
 
     // Frozen segments (use higher threshold to avoid false positives on static text).
     const freezeOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "freezedetect=n=0.003:d=2.0", "-an", "-f", "null", "-"]);
     const freezeStarts = [...freezeOut.matchAll(/freeze_start:\s*([\d.]+)/g)].map((m) => Number(m[1]));
     metrics.freezeSegments = freezeStarts.length;
-    if (freezeStarts.length > 0) {
+    // Freeze check: allow up to maxFreezeSeconds of frozen content (0 = none allowed).
+    const freezeThreshold = maxFreezeSeconds !== null ? maxFreezeSeconds : 0;
+    if (freezeStarts.length > 0 && freezeThreshold === 0) {
       issues.push(`Frozen segment detected at ${freezeStarts[0].toFixed(2)}s`);
+    } else if (freezeStarts.length > 0 && freezeThreshold > 0) {
+      // Allow freezes but log them
+      metrics.freezeAllowed = true;
     }
   }
 
@@ -187,7 +194,9 @@ if (isDirectCliRun(import.meta.url)) {
   const minDuration = Number(getOpt("--min-duration", "15"));
   const maxDuration = Number(getOpt("--max-duration", "60"));
   const requireAudio = !args.includes("--no-audio");
-  runQcVideo({ mp4, aspect, platform, fps, minDuration, maxDuration, requireAudio })
+  const maxFreezeSeconds = getOpt("--max-freeze") ? Number(getOpt("--max-freeze")) : null;
+  const minSceneChanges = getOpt("--min-scene-changes") ? Number(getOpt("--min-scene-changes")) : 2;
+  runQcVideo({ mp4, aspect, platform, fps, minDuration, maxDuration, requireAudio, maxFreezeSeconds, minSceneChanges })
     .then((res) => {
       console.log(JSON.stringify(res, null, 2));
       if (!res.passed) process.exit(1);

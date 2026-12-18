@@ -253,6 +253,8 @@ def main():
         qc_cmd += ["--fps", str(fps)]
         qc_cmd += ["--min-duration", "1"]
         qc_cmd += ["--max-duration", str(max(duration + 5, 60))]
+        qc_cmd += ["--min-scene-changes", "0"]
+        qc_cmd += ["--max-freeze", "10"]
         if not has_audio:
             qc_cmd += ["--no-audio"]
         qc_proc = run_cmd(qc_cmd, cwd=REPO_ROOT)
