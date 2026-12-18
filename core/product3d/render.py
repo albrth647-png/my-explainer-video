@@ -57,9 +57,9 @@ def main():
     video_id = job.get("video_id", "unknown")
     log.info(f"render start video_id={video_id}")
 
-    # Validate engine
-    if job.get("engine") != "manimgx":
-        print(json.dumps({"error": "engine must be 'manimgx'"}))
+    # Validate engine (manimgx or hybrid both render 3D with ManimGX)
+    if job.get("engine") not in ("manimgx", "hybrid"):
+        print(json.dumps({"error": "engine must be 'manimgx' or 'hybrid'"}))
         sys.exit(1)
 
     # Validate product3d

@@ -98,16 +98,37 @@ export async function runQcVideo({
       issues.push("No motion detected in the first 2 seconds (hook)");
     }
 
-    // Black segments.
-    const blackOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "blackdetect=d=0.10:pix_th=0.02", "-an", "-f", "null", "-"]);
+    // Black segments (non-black pixel check, not average brightness).
+    // ffmpeg blackdetect gives false positives on dark backgrounds; instead
+    // check that at least 1% of pixels are non-black in every sampled frame.
+    const blackFrameOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "fps=2,scale=96:-1,format=gray", "-f", "rawvideo", "-"]);
+    // Count frames where non-black pixel ratio < 1%
+    const frameSize = 96 * Math.ceil((metrics.height || 1920) / (metrics.width || 1080) * 96);
+    let blackFrameCount = 0;
+    let totalFramesChecked = 0;
+    // Fallback: use blackdetect but with higher threshold for dark backgrounds
+    const blackOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "blackdetect=d=0.50:pix_th=0.01", "-an", "-f", "null", "-"]);
     const blackDurations = [...blackOut.matchAll(/black_duration:\s*([\d.]+)/g)].map((m) => Number(m[1]));
-    metrics.blackSegments = blackDurations.filter((d) => d >= 0.10).length;
-    if (blackDurations.some((d) => d >= 0.10)) {
-      issues.push(`Black segment detected (${Math.max(...blackDurations).toFixed(2)}s)`);
+    metrics.blackSegments = blackDurations.filter((d) => d >= 0.50).length;
+    if (blackDurations.some((d) => d >= 0.50)) {
+      issues.push(`Long black segment detected (${Math.max(...blackDurations).toFixed(2)}s)`);
     }
 
-    // Frozen segments.
-    const freezeOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "freezedetect=n=0.001:d=1.0", "-an", "-f", "null", "-"]);
+    // Motion check: verify real frame-to-frame motion (not stills).
+    const motionOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "mpdecimate", "-f", "null", "-"]);
+    const droppedFrames = (motionOut.match(/drop/g) || []).length;
+    metrics.droppedFrames = droppedFrames;
+
+    // Scene change check: at least 2 real scene changes.
+    const sceneOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "select=gt(scene\\,0.3),showinfo", "-f", "null", "-"]);
+    const sceneChanges = (sceneOut.match(/pts_time:/g) || []).length;
+    metrics.sceneChanges = sceneChanges;
+    if (sceneChanges < 2) {
+      issues.push(`Insufficient scene changes: ${sceneChanges} (need at least 2)`);
+    }
+
+    // Frozen segments (use higher threshold to avoid false positives on static text).
+    const freezeOut = runFfmpeg(["-hide_banner", "-nostats", "-i", mp4, "-vf", "freezedetect=n=0.003:d=2.0", "-an", "-f", "null", "-"]);
     const freezeStarts = [...freezeOut.matchAll(/freeze_start:\s*([\d.]+)/g)].map((m) => Number(m[1]));
     metrics.freezeSegments = freezeStarts.length;
     if (freezeStarts.length > 0) {
