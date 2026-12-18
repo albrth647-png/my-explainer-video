@@ -12,7 +12,7 @@ from manimgx import *
 
 MATERIALS = {
     "plastic": Material(metallic=0.0, roughness=0.30, reflectance=0.5),
-    "glass": Material(metallic=0.0, roughness=0.05, reflectance=0.9, subsurface=0.6),
+    "glass": Material(metallic=0.0, roughness=0.05, reflectance=0.9),
     "metal": Material(metallic=1.0, roughness=0.25, reflectance=0.8),
     "matte": Material(metallic=0.0, roughness=0.80, reflectance=0.3),
 }
