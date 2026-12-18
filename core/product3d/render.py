@@ -50,6 +50,7 @@ def main():
     args = parser.parse_args()
 
     t0 = time.time()
+    args.job = os.path.abspath(args.job)
     with open(args.job) as f:
         job = json.load(f)
 
@@ -117,6 +118,8 @@ def main():
         env["PHOTO_PATH"] = photo
 
     scene_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scene.py")
+    # Make all paths absolute (mix_master.py runs from core/audio/)
+    args.out = os.path.abspath(args.out)
     video_no_audio = args.out.replace(".mp4", "_noaudio.mp4")
     cmd = [
         "manimgx", "render", scene_path, "Product3DScene",
@@ -143,6 +146,7 @@ def main():
     voice_wav = None
     if script:
         voice_wav = args.out.replace(".mp4", "_voice.wav")
+        voice_wav = os.path.abspath(voice_wav)
         tts_cmd = [
             "python", os.path.join(REPO_ROOT, "core", "audio", "tts_align.py"),
             "--text", script,
@@ -170,8 +174,8 @@ def main():
     # D.2: Mix audio with mix_master.py (voice + BGM + SFX → -14 LUFS)
     mix_wav = None
     if voice_wav or music:
-        mix_wav = args.out.replace(".mp4", "_mix.wav")
-        events_path = args.out.replace(".mp4", "_events.json")
+        mix_wav = os.path.abspath(args.out.replace(".mp4", "_mix.wav"))
+        events_path = os.path.abspath(args.out.replace(".mp4", "_events.json"))
         with open(events_path, "w") as f:
             json.dump(events, f)
         mix_cmd = [
