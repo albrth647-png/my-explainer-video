@@ -23,6 +23,21 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
   SH.dots(ctx, W, H, { step: 46, r: 1.2, color: "rgba(255,255,255,0.07)" });
+
+  // Parallax depth layer: blurred product photo behind the hero (only when a photo exists).
+  if (props.image) {
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.filter = "blur(22px) brightness(0.7)";
+    drawPhotoCover(ctx, props.image, { x: -W * 0.08, y: -H * 0.08, w: W * 1.16, h: H * 1.16 }, { focusX: props.focusX, focusY: props.focusY });
+    ctx.filter = "none";
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = "rgba(3,5,10,0.55)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
   SH.glow(ctx, W * 0.5, H * 0.42, Math.max(W, H) * 0.52, props.accent, 0.22);
 
   // Gentle whole-scene breath so the hero never freezes during long takes.
@@ -81,8 +96,9 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   });
   ctx.restore();
 
-  // Light sweep across the product area
-  const sweep = MO.seg(t, 0.6, 2.2);
+  // Repeating light sweep across the product area (every 3s) for a pro look.
+  const sweepCycle = (t % 3) / 3;
+  const sweep = sweepCycle < 0.45 ? sweepCycle / 0.45 : 0;
   if (sweep > 0 && sweep < 1) {
     const sweepX = photoBox.x - photoBox.w * 0.5 + (photoBox.w * 2) * sweep;
     ctx.save();
