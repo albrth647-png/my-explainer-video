@@ -1,0 +1,59 @@
+{
+  "id": "hypershader-product-stage",
+  "station": "01-product-launch",
+  "stationTitleEn": "Product & App Showcases",
+  "stationTitleZh": "产品揭幕与独立开发",
+  "order": 99,
+  "titleEn": "HyperShader Product Stage",
+  "titleZh": "超着色器产品舞台",
+  "taglineEn": "A product emerges from a WebGPU aurora background through WebGL2 displacement, SDF iris transitions, motion blur, and an audio-reactive halo.",
+  "taglineZh": "产品从 WebGPU 极光背景中浮现，经 WebGL2 位移、SDF 瞳孔转场、运动模糊与音频响应光晕。",
+  "palette": [
+    "#0B0720",
+    "#38BDF8",
+    "#C084FC",
+    "#F43F5E",
+    "#F8FAFC"
+  ],
+  "bgm": "cyber_grid",
+  "bestForEn": [
+    "Physical product launches",
+    "SaaS & app showcases",
+    "Ad creatives",
+    "Product Hunt announcements"
+  ],
+  "bestForZh": [
+    "实物产品首发",
+    "SaaS 与应用展示",
+    "广告创意",
+    "Product Hunt 宣发"
+  ],
+  "demoTitleEn": "HyperShader Product Stage",
+  "demoTitleZh": "超着色器产品舞台",
+  "duration": 20,
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "tech": [
+    "WebGPU aurora background (36 shaders, MIT)",
+    "WebGL2 data-vfx-chain: displacement-map + wave-warp",
+    "Shader transitions: SDF iris, whip-pan, chromatic-split",
+    "Motion blur (shutter 360)",
+    "Audio-reactive halo (Web Audio API)",
+    "Grade split reveal",
+    "Halftone field overlay"
+  ],
+  "featured": true,
+  "featuredRank": 1,
+  "payload": {
+    "productImage": "assets/shoe.png",
+    "headline": "Nueva colección",
+    "metrics": [{"label": "Rating", "value": "4.9"}],
+    "cta": "Comprar ahora",
+    "accentColor": "#FF6154",
+    "auroraColors": ["#38BDF8", "#C084FC"],
+    "enableMotionBlur": true,
+    "enableAudioReactive": true
+  }
+}

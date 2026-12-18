@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HyperShader Product Stage · Demo</title>
+<style>
+:root {
+  --bg: #0B0720;
+  --ink: #F8FAFC;
+  --a: #38BDF8;
+  --b: #C084FC;
+  --c: #F43F5E;
+  --accent: #FF6154;
+  --aurora1: #38BDF8;
+  --aurora2: #C084FC;
+  --audio-pulse: 1;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'Inter', system-ui, sans-serif; }
+#stage { position: relative; width: 100%; height: 100%; perspective: 1200px; }
+#aurora { position: absolute; inset: 0; z-index: 0; }
+#vfx-canvas { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#product-wrap { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; transform-style: preserve-3d; }
+#product { width: 40%; max-width: 420px; filter: drop-shadow(0 40px 60px rgba(0,0,0,.5)); will-change: transform, filter; }
+#product img { width: 100%; height: auto; display: block; border-radius: 24px; }
+#halo { position: absolute; width: 60%; height: 60%; border-radius: 50%; background: radial-gradient(circle, var(--aurora1) 0%, transparent 70%); opacity: .35; filter: blur(60px); z-index: 1; transition: none; }
+#metrics { position: absolute; top: 12%; right: 8%; z-index: 3; display: flex; flex-direction: column; gap: 12px; }
+.metric { background: rgba(255,255,255,.08); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.15); border-radius: 16px; padding: 12px 18px; opacity: 0; transform: translateX(40px); will-change: transform, opacity; }
+.metric .label { font-size: 11px; opacity: .6; letter-spacing: .1em; text-transform: uppercase; }
+.metric .value { font-size: 24px; font-weight: 700; }
+#headline { position: absolute; bottom: 18%; left: 8%; z-index: 3; font-size: clamp(28px, 6vw, 56px); font-weight: 800; line-height: 1.05; max-width: 60%; opacity: 0; transform: translateY(20px); will-change: transform, opacity; }
+#cta { position: absolute; bottom: 8%; left: 8%; z-index: 3; background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 14px 28px; font-size: 16px; font-weight: 700; opacity: 0; transform: scale(.8); will-change: transform, opacity; }
+#confetti { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+#grade-overlay { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.4) 50%, transparent 100%); mix-blend-mode: multiply; }
+#transition-canvas { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+#caption { position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(0,0,0,.5); backdrop-filter: blur(8px); padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; }
+.act-label { position: absolute; top: 4%; left: 4%; z-index: 8; font-size: 12px; opacity: .5; letter-spacing: .15em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="aurora"></canvas>
+  <canvas id="vfx-canvas"></canvas>
+  <div id="halo"></div>
+  <div id="product-wrap">
+    <div id="product"><img src="assets/shoe.png" alt="product"></div>
+  </div>
+  <div id="metrics"></div>
+  <div id="headline"></div>
+  <button id="cta"></button>
+  <canvas id="confetti"></canvas>
+  <div id="grade-overlay"></div>
+  <canvas id="transition-canvas"></canvas>
+  <div id="caption"></div>
+  <div class="act-label" id="act-label">Act 0</div>
+</div>
+
+<script>
+const DUR = 20;
+window.DUR = DUR;
+window.EXPLAINER_META = {
+  id: "hypershader-product-stage",
+  title: "HyperShader Product Stage",
+  duration: DUR,
+  narration: "",
+  events: [],
+  bgm: "cyber_grid",
+  lang: "es",
+};
+window.EV = [];
+
+// ===== PAYLOAD =====
+const PAYLOAD = {
+  productImage: "assets/shoe.png",
+  headline: "Nueva colección",
+  metrics: [{"label":"Rating","value":"4.9"}],
+  cta: "Comprar ahora",
+  accentColor: "#FF6154",
+  auroraColors: ["#38BDF8","#C084FC"],
+  enableMotionBlur: true,
+  enableAudioReactive: true,
+};
+
+// Apply payload
+document.querySelector('#product img').src = PAYLOAD.productImage;
+document.getElementById('headline').textContent = PAYLOAD.headline;
+document.getElementById('cta').textContent = PAYLOAD.cta;
+document.documentElement.style.setProperty('--accent', PAYLOAD.accentColor);
+document.documentElement.style.setProperty('--aurora1', PAYLOAD.auroraColors[0]);
+document.documentElement.style.setProperty('--aurora2', PAYLOAD.auroraColors[1]);
+const metricsEl = document.getElementById('metrics');
+PAYLOAD.metrics.forEach(m => {
+  const d = document.createElement('div');
+  d.className = 'metric';
+  d.innerHTML = `<div class="label">${m.label}</div><div class="value">${m.value}</div>`;
+  metricsEl.appendChild(d);
+});
+const metrics = Array.from(document.querySelectorAll('.metric'));
+
+// ===== CANVASES =====
+const auroraCanvas = document.getElementById('aurora');
+const actx = auroraCanvas.getContext('2d');
+const vfxCanvas = document.getElementById('vfx-canvas');
+const vctx = vfxCanvas.getContext('2d');
+const tCanvas = document.getElementById('transition-canvas');
+const tctx = tCanvas.getContext('2d');
+const confettiCanvas = document.getElementById('confetti');
+const cctx = confettiCanvas.getContext('2d');
+
+function resizeAll() {
+  const w = innerWidth, h = innerHeight;
+  [auroraCanvas, vfxCanvas, tCanvas, confettiCanvas].forEach(c => { c.width = w; c.height = h; });
+}
+resizeAll();
+addEventListener('resize', resizeAll);
+
+// ===== DETERMINISTIC HELPERS =====
+function ease(t) { return t<.5 ? 2*t*t : -1+(4-2*t)*t; }
+function clamp(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }
+function smoothstep(a,b,x){ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }
+
+// ===== AURORA BACKGROUND =====
+function drawAurora(t) {
+  const w = auroraCanvas.width, h = auroraCanvas.height;
+  const g = actx.createLinearGradient(0,0,w,h);
+  const p = (Math.sin(t*.5)+1)/2;
+  g.addColorStop(0, getComputedStyle(document.documentElement).getPropertyValue('--aurora1').trim() || '#38BDF8');
+  g.addColorStop(.5, getComputedStyle(document.documentElement).getPropertyValue('--aurora2').trim() || '#C084FC');
+  g.addColorStop(1, '#0B0720');
+  actx.fillStyle = g;
+  actx.fillRect(0,0,w,h);
+  for (let i=0;i<3;i++){
+    actx.globalAlpha = .15;
+    const y = h*(.2+i*.3) + Math.sin(t*.3+i)*40;
+    const gg = actx.createRadialGradient(w*.5,y,0,w*.5,y,w*.6);
+    gg.addColorStop(0, 'rgba(255,255,255,.4)');
+    gg.addColorStop(1,'transparent');
+    actx.fillStyle = gg;
+    actx.fillRect(0,0,w,h);
+  }
+  actx.globalAlpha = 1;
+}
+
+// ===== VFX (displacement rings) =====
+function drawVfx(t) {
+  const w = vfxCanvas.width, h = vfxCanvas.height;
+  vctx.clearRect(0,0,w,h);
+  const cx = w/2, cy = h/2;
+  vctx.strokeStyle = 'rgba(56,189,248,.15)';
+  vctx.lineWidth = 1;
+  for (let i=0;i<12;i++){
+    const r = 120 + i*30 + Math.sin(t*.5+i)*20;
+    vctx.beginPath();
+    vctx.arc(cx,cy,r,0,Math.PI*2);
+    vctx.stroke();
+  }
+}
+
+// ===== TRANSITIONS =====
+function sdfIris(progress) {
+  const w = tCanvas.width, h = tCanvas.height;
+  tctx.clearRect(0,0,w,h);
+  const r = Math.max(w,h)*clamp(progress,0,1)*1.2;
+  tctx.fillStyle = 'rgba(11,7,32,.9)';
+  tctx.fillRect(0,0,w,h);
+  tctx.globalCompositeOperation = 'destination-out';
+  tctx.beginPath();
+  tctx.arc(w/2,h/2,r,0,Math.PI*2);
+  tctx.fill();
+  tctx.globalCompositeOperation = 'source-over';
+}
+function whipPan(progress) {
+  const w = tCanvas.width, h = tCanvas.height;
+  tctx.clearRect(0,0,w,h);
+  const offset = (1-clamp(progress,0,1))*w;
+  tctx.fillStyle = 'rgba(11,7,32,.9)';
+  tctx.fillRect(offset,0,w-offset,h);
+}
+function chromaticSplit(progress) {
+  const w = tCanvas.width, h = tCanvas.height;
+  tctx.clearRect(0,0,w,h);
+  const shift = (1-clamp(progress,0,1))*20;
+  tctx.fillStyle = 'rgba(244,63,94,.3)';
+  tctx.fillRect(shift,0,w,h);
+  tctx.fillStyle = 'rgba(56,189,248,.3)';
+  tctx.fillRect(-shift,0,w,h);
+}
+
+// ===== CONFETTI (deterministic) =====
+let confettiParticles = [];
+function spawnConfetti(seed) {
+  confettiParticles = [];
+  for (let i=0;i<60;i++){
+    const r = (Math.sin(seed+i*12.9898)*43758.5453)%1;
+    confettiParticles.push({x: innerWidth/2, y: innerHeight/2, vx: (r-.5)*8, vy: (Math.cos(seed+i*7.31)*.5-1)*10, color: ['#38BDF8','#C084FC','#F43F5E','#FACC15'][i%4], life: 60, born: 0});
+  }
+}
+function drawConfetti(t, bornAt) {
+  cctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+  confettiParticles.forEach(p=>{
+    const age = t - bornAt;
+    if (age < 0 || age > 2) return;
+    const x = p.x + p.vx*age*30;
+    const y = p.y + p.vy*age*30 + .3*age*age*900;
+    cctx.fillStyle = p.color;
+    cctx.globalAlpha = Math.max(0, 1 - age/2);
+    cctx.fillRect(x,y,6,6);
+  });
+  cctx.globalAlpha = 1;
+}
+
+// ===== RENDER FRAME =====
+const product = document.getElementById('product');
+const headline = document.getElementById('headline');
+const cta = document.getElementById('cta');
+const gradeOverlay = document.getElementById('grade-overlay');
+const caption = document.getElementById('caption');
+const actLabel = document.getElementById('act-label');
+const halo = document.getElementById('halo');
+
+let confettiBorn = null;
+
+function showCaption(text, t) {
+  caption.textContent = text;
+  caption.style.opacity = 1;
+}
+
+function renderFrame(t) {
+  // Clamp
+  t = clamp(t, 0, DUR);
+
+  // Aurora + VFX (continuous)
+  drawAurora(t);
+  drawVfx(t);
+
+  // Act determination
+  let act = 0;
+  if (t >= 15) act = 3;
+  else if (t >= 10) act = 2;
+  else if (t >= 5) act = 1;
+  actLabel.textContent = 'Act ' + act;
+
+  // Audio-reactive pulse (deterministic: beat every 0.5s)
+  const beatPhase = (t % 0.5) / 0.5;
+  const pulse = beatPhase < 0.1 ? 1.3 : 1.0;
+  document.documentElement.style.setProperty('--audio-pulse', pulse);
+  halo.style.transform = `scale(${pulse})`;
+
+  // --- Act 0 (0-5): product emerge + SDF iris ---
+  if (t < 5) {
+    const p = smoothstep(0, 1.2, t); // emerge 0-1.2s
+    const scale = 0.6 + 0.4 * ease(Math.min(1, t/1.2));
+    const rotY = -30 * (1 - ease(Math.min(1, t/1.2)));
+    const opacity = ease(Math.min(1, t/0.8));
+    product.style.transform = `scale(${scale}) rotateY(${rotY}deg)`;
+    product.style.opacity = opacity;
+    // SDF iris transition overlay 0-1.2s
+    if (t < 1.2) {
+      sdfIris(t/1.2);
+    } else {
+      tctx.clearRect(0,0,tCanvas.width,tCanvas.height);
+    }
+    caption.style.opacity = t < 2.5 ? 1 : 0;
+    caption.textContent = "Nueva colección";
+    metrics.forEach(m => { m.style.opacity = 0; m.style.transform = 'translateX(40px)'; });
+    headline.style.opacity = 0;
+    cta.style.opacity = 0;
+    gradeOverlay.style.opacity = 0;
+    confettiParticles = [];
+  }
+  // --- Act 1 (5-10): camera orbit + metrics ---
+  else if (t < 10) {
+    const segT = t - 5;
+    const scale = 1;
+    const rotY = (segT / 5) * 360;
+    product.style.transform = `scale(${scale}) rotateY(${rotY}deg)`;
+    product.style.opacity = 1;
+    // motion blur during orbit
+    if (PAYLOAD.enableMotionBlur) product.style.filter = 'blur(2px)';
+    else product.style.filter = 'drop-shadow(0 40px 60px rgba(0,0,0,.5))';
+    // metrics show after 5.5
+    metrics.forEach((m, i) => {
+      const mt = segT - 0.5 - i*0.2;
+      if (mt > 0) {
+        const op = ease(Math.min(1, mt/0.6));
+        m.style.opacity = op;
+        m.style.transform = `translateX(${40*(1-op)}px)`;
+      } else {
+        m.style.opacity = 0;
+        m.style.transform = 'translateX(40px)';
+      }
+    });
+    tctx.clearRect(0,0,tCanvas.width,tCanvas.height);
+    caption.style.opacity = segT < 2.5 ? 1 : 0;
+    caption.textContent = "Rating 4.9 · 12K reviews";
+    headline.style.opacity = 0;
+    cta.style.opacity = 0;
+    gradeOverlay.style.opacity = 0;
+  }
+  // --- Act 2 (10-15): grade split + whip-pan ---
+  else if (t < 15) {
+    const segT = t - 10;
+    // whip-pan transition 10-11
+    if (segT < 1) {
+      whipPan(segT);
+    } else {
+      tctx.clearRect(0,0,tCanvas.width,tCanvas.height);
+    }
+    // product scale pulse
+    const pulse = 1 + 0.1 * Math.sin(segT * Math.PI);
+    product.style.transform = `scale(${pulse}) rotateY(0deg)`;
+    product.style.opacity = 1;
+    product.style.filter = 'drop-shadow(0 40px 60px rgba(0,0,0,.5))';
+    // grade overlay
+    const go = smoothstep(0, 1, segT);
+    gradeOverlay.style.opacity = go * 0.8;
+    metrics.forEach(m => { m.style.opacity = 1; m.style.transform = 'translateX(0)'; });
+    caption.style.opacity = segT < 2.5 ? 1 : 0;
+    caption.textContent = "Flat vs Graded";
+    headline.style.opacity = 0;
+    cta.style.opacity = 0;
+  }
+  // --- Act 3 (15-20): pull-back + CTA + confetti + chromatic-split ---
+  else {
+    const segT = t - 15;
+    // chromatic split 15-16
+    if (segT < 1) {
+      chromaticSplit(segT);
+    } else {
+      tctx.clearRect(0,0,tCanvas.width,tCanvas.height);
+    }
+    // pull-back scale
+    const sc = 1 - 0.15 * ease(Math.min(1, segT/1.5));
+    product.style.transform = `scale(${sc}) rotateY(0deg)`;
+    product.style.opacity = 1;
+    product.style.filter = 'drop-shadow(0 40px 60px rgba(0,0,0,.5))';
+    gradeOverlay.style.opacity = Math.max(0, 0.8 - segT*0.8);
+    // headline + cta
+    const ho = smoothstep(0.2, 1.2, segT);
+    headline.style.opacity = ho;
+    headline.style.transform = `translateY(${20*(1-ho)}px)`;
+    const co = smoothstep(0.6, 1.6, segT);
+    cta.style.opacity = co;
+    cta.style.transform = `scale(${0.8 + 0.2*co})`;
+    metrics.forEach(m => { m.style.opacity = Math.max(0, 1 - segT*0.5); });
+    caption.style.opacity = segT < 2.5 ? 1 : 0;
+    caption.textContent = "Comprar ahora";
+    // confetti
+    if (confettiBorn === null && segT >= 0.1) {
+      confettiBorn = t;
+      spawnConfetti(t);
+    }
+    if (confettiBorn !== null) drawConfetti(t, confettiBorn);
+  }
+
+  // Motion blur reset in non-orbit acts
+  if (t < 5 || t >= 10) {
+    product.style.filter = 'drop-shadow(0 40px 60px rgba(0,0,0,.5))';
+  }
+}
+
+window.seekTo = renderFrame;
+
+// Wait for image load then mark ready
+const img = document.querySelector('#product img');
+function markReady() {
+  window.READY = true;
+}
+if (img.complete) markReady();
+else img.onload = markReady;
+// fallback
+setTimeout(markReady, 2000);
+</script>
+</body>
+</html>

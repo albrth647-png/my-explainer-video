@@ -1,0 +1,47 @@
+{
+  "video_id": "vid_hypershader_test",
+  "template": "hypershader-product-stage",
+  "product": {
+    "title": "Nueva colección",
+    "price": "$129",
+    "compareAt": "$179",
+    "benefits": [
+      "Diseño exclusivo",
+      "Materiales premium",
+      "Edición limitada"
+    ],
+    "cta": "Comprar ahora",
+    "hook": "Tu próximo par",
+    "rating": 4.9,
+    "reviews": "1,200 reseñas verificadas",
+    "benefitTitle": "Hecho para destacar",
+    "featureTitle": "Detalle que marca la diferencia",
+    "featureDetail": "Acabado resistente y fácil de limpiar.",
+    "brand": "HyperShader"
+  },
+  "photos": [
+    {
+      "path": "marketing-templates/advanced/hypershader-product-stage/assets/shoe.png",
+      "cutout": false
+    }
+  ],
+  "palette": {
+    "bg": "#0B0720",
+    "accent": "#FF6154",
+    "text": "#F8FAFC"
+  },
+  "voice": "es-MX-DaliaNeural",
+  "lang": "es",
+  "script": "Tu próximo par está aquí. Diseño exclusivo, materiales premium, edición limitada. Compra ahora.",
+  "duration": 20,
+  "fps": 30,
+  "size": [1080, 1920],
+  "music": "cyber_grid",
+  "platform": "tiktok",
+  "aspect": "9:16",
+  "events": [
+    { "t": 0.4, "sfx": "whoosh", "gain": 0.5 },
+    { "t": 5.0, "sfx": "pop", "gain": 0.45 },
+    { "t": 15.0, "sfx": "chime", "gain": 0.4 }
+  ]
+}
