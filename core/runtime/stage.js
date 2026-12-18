@@ -492,6 +492,7 @@ export class ExplainerStage {
     ctx.globalAlpha = alpha;
     ctx.font = `700 ${size}px Inter, -apple-system, sans-serif`;
     const text = active.text;
+    const cx = this.safe.x + this.safe.w / 2;
     const maxW = this.safe.w - 48;
     const tw = Math.min(maxW, ctx.measureText(text).width);
     const padX = 28;
@@ -500,7 +501,7 @@ export class ExplainerStage {
     const boxH = size + padY * 2;
 
     ctx.beginPath();
-    ctx.roundRect(this.W / 2 - boxW / 2, y - boxH / 2 + lift, boxW, boxH, 16);
+    ctx.roundRect(cx - boxW / 2, y - boxH / 2 + lift, boxW, boxH, 16);
     ctx.fillStyle = bg;
     ctx.fill();
     ctx.strokeStyle = withAlpha(accent, 0.45);
@@ -508,7 +509,7 @@ export class ExplainerStage {
     ctx.stroke();
     ctx.restore();
 
-    this.drawText(text, this.W / 2, y + lift, {
+    this.drawText(text, cx, y + lift, {
       size,
       weight: 700,
       color,
