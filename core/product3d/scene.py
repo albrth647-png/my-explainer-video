@@ -32,7 +32,7 @@ class Product3DScene(ThreeDScene):
         self.camera.phi = 68
         self.camera.theta = -45
         self.camera.zoom = 1.0
-        self.set_background_color("#0B1020")
+        self.camera.background_color = "#0B1020"
 
         # Floor (studio base)
         floor = Square(side_length=6, color=GREY_D, fill_opacity=0.3, stroke_width=0)
