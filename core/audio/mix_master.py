@@ -139,13 +139,50 @@ def build_master_mix(
     try:
         write_wav_stereo(pre_wav, master)
         os.makedirs(os.path.dirname(os.path.abspath(out_wav)), exist_ok=True)
+        # Two-pass loudnorm for accurate -14 LUFS normalization
+        # Pass 1: measure
+        measure_proc = subprocess.run([
+            "ffmpeg",
+            "-hide_banner",
+            "-nostats",
+            "-i",
+            pre_wav,
+            "-af",
+            "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json",
+            "-f",
+            "null",
+            "-",
+        ], capture_output=True, text=True)
+        measure_text = measure_proc.stderr
+        # Extract measured values from JSON output
+        import re as _re
+        json_match = _re.search(r'\{[^}]*"input_i"[^}]*\}', measure_text, _re.DOTALL)
+        measured = {}
+        if json_match:
+            try:
+                measured = json.loads(json_match.group(0))
+            except Exception:
+                measured = {}
+        # Pass 2: apply with measured values
+        if measured.get("input_i"):
+            af = (
+                f"loudnorm=I=-14:TP=-1.5:LRA=11:"
+                f"measured_I={measured['input_i']}:"
+                f"measured_TP={measured['input_tp']}:"
+                f"measured_LRA={measured['input_lra']}:"
+                f"measured_thresh={measured['input_thresh']}:"
+                f"offset={measured.get('target_offset', 0)}:"
+                f"linear=true"
+            )
+        else:
+            af = "loudnorm=I=-14:TP=-1.5:LRA=11"
         subprocess.run([
             "ffmpeg",
             "-y",
             "-i",
             pre_wav,
             "-af",
-            "loudnorm=I=-14:TP=-1.5:LRA=11",
+            af,
             "-ar",
             str(SR),
             "-ac",
