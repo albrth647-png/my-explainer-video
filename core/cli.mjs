@@ -24,9 +24,9 @@ function printHelp() {
   reelvidra-render v${version} — motor determinista para videos de producto
 
   COMANDOS:
-    render <html> [--out <video.mp4>] [--aspect 9:16|16:9] [--fps 30] [--duration <seg>]
-                  [--scale 1] [--webp <preview.webp>] [--poster <poster.webp>] [--audio <audio.wav>]
-    qa <html> [--aspect both|9:16|16:9] [--samples 8]
+    render <html> [--out <video.mp4>] [--aspect 9:16|4:5|1:1|16:9] [--platform tiktok|facebook|youtube]
+                  [--fps 30] [--duration <seg>] [--scale 1] [--webp <preview.webp>] [--poster <poster.webp>] [--audio <audio.wav>]
+    qa <html> [--aspect both|9:16|4:5|1:1|16:9] [--platform tiktok|facebook|youtube] [--samples 8]
     preview [dir] [--port 4173]
     help
 `);
@@ -43,6 +43,7 @@ async function runRender(args) {
   const res = await renderExplainer({
     target,
     aspect: getOpt(args, "--aspect", "9:16"),
+    platform: getOpt(args, "--platform", ""),
     fps: Number(getOpt(args, "--fps", "30")),
     duration: getOpt(args, "--duration") ? Number(getOpt(args, "--duration")) : null,
     scale: Number(getOpt(args, "--scale", "1")),
@@ -62,9 +63,10 @@ async function runQa(args) {
   }
   const { runReadcheck } = await import("./render/readcheck.mjs");
   const aspectOpt = getOpt(args, "--aspect", "both");
-  const aspects = aspectOpt === "both" ? ["16:9", "9:16"] : [aspectOpt];
+  const aspects = aspectOpt === "both" ? ["9:16", "16:9"] : [aspectOpt];
+  const platform = getOpt(args, "--platform", "");
   const samples = Number(getOpt(args, "--samples", "8"));
-  const rep = await runReadcheck({ target, aspects, samples });
+  const rep = await runReadcheck({ target, aspects, samples, platform });
   console.log(JSON.stringify(rep, null, 2));
   if (!rep.passed) process.exit(1);
 }

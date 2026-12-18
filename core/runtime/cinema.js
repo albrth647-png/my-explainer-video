@@ -623,3 +623,132 @@ export function drawCinemaAtmosphere(stage, t, opts = {}) {
   }
   ctx.restore();
 }
+
+/**
+ * Product captions: max 2 lines, inside the active safe area, with word-level
+ * highlighting for the current spoken word. Cues come from tts_align.py.
+ */
+export function drawProductCaptions(stage, t, cues, opts = {}) {
+  if (!cues || !cues.length) return;
+  const active = cues.find((c) => t >= c.start && t < c.end);
+  if (!active) return;
+
+  const text = String(active.text || "").trim();
+  if (!text) return;
+
+  const ctx = stage.ctx;
+  const safe = stage.safe;
+  const family = opts.family || 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
+  const weight = opts.weight || 800;
+  const baseColor = opts.color || "#FFFFFF";
+  const accentColor = opts.accent || "#FACC15";
+  const bg = opts.bg || "rgba(8, 12, 20, 0.84)";
+  const border = opts.border || "rgba(255, 255, 255, 0.18)";
+  const baseSize = opts.size || (stage.isPortrait ? 42 : 38);
+  const lineGap = opts.lineGap ?? 8;
+  const padX = opts.padX ?? 26;
+  const padY = opts.padY ?? 16;
+  const maxBoxW = Math.min(opts.maxWidth || (safe.w - 24), safe.w - 24);
+  const innerW = Math.max(120, maxBoxW - padX * 2);
+
+  function wrapWords(value, maxWidth, font) {
+    ctx.save();
+    ctx.font = font;
+    const words = value.split(/\s+/).filter(Boolean);
+    const lines = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    ctx.restore();
+    return lines.length ? lines : [value];
+  }
+
+  let size = baseSize;
+  let lines = [];
+  while (size >= 20) {
+    const font = `${weight} ${size}px ${family}`;
+    lines = wrapWords(text, innerW, font);
+    if (lines.length <= 2) break;
+    size -= 2;
+  }
+  if (lines.length > 2) lines = [lines[0], lines.slice(1).join(" ")];
+  if (!lines.length) return;
+
+  ctx.save();
+  ctx.font = `${weight} ${size}px ${family}`;
+  const lineData = lines.map((line) => ({ text: line, width: ctx.measureText(line).width, words: line.split(/\s+/).filter(Boolean) }));
+  const spaceW = ctx.measureText(" ").width;
+  ctx.restore();
+
+  const blockW = Math.min(maxBoxW, Math.max(...lineData.map((l) => l.width)) + padX * 2);
+  const blockH = lines.length * size + (lines.length - 1) * lineGap + padY * 2;
+
+  const enter = Easing.easeOutCubic(clamp((t - active.start) / 0.14, 0, 1));
+  const exit = Easing.easeOutCubic(clamp((active.end - t) / 0.12, 0, 1));
+  const alpha = Math.min(enter, exit);
+  const lift = lerp(10, 0, enter);
+
+  let bx = Math.round(stage.W / 2 - blockW / 2);
+  bx = Math.max(safe.left, Math.min(safe.right - blockW, bx));
+  let by;
+  if (opts.y !== undefined) by = Math.round(opts.y);
+  else by = safe.bottom - 12 - blockH;
+  by = Math.max(safe.top, Math.min(safe.bottom - blockH, by));
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 5;
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.roundRect(bx, by + lift, blockW, blockH, 12);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  const tokens = text.split(/\s+/).filter(Boolean);
+  let tokenCursor = 0;
+  let activeIndex = -1;
+  if (Array.isArray(active.words) && active.words.length === tokens.length) {
+    for (let i = 0; i < active.words.length; i++) {
+      const w = active.words[i];
+      if (t >= w.start && t < w.end) { activeIndex = i; break; }
+      if (t >= w.start) activeIndex = i;
+    }
+  }
+
+  for (let lineIndex = 0; lineIndex < lineData.length; lineIndex++) {
+    const line = lineData[lineIndex];
+    const baselineY = by + padY + size / 2 + lineIndex * (size + lineGap) + lift;
+    let cursorX = bx + (blockW - line.width) / 2;
+    for (const word of line.words) {
+      while (tokenCursor < tokens.length && tokens[tokenCursor] !== word) tokenCursor++;
+      const tokenIndex = tokenCursor < tokens.length ? tokenCursor++ : -1;
+      const color = tokenIndex === activeIndex ? accentColor : baseColor;
+      const drawn = stage.drawText(word, cursorX, baselineY, {
+        size,
+        weight,
+        family,
+        color,
+        align: "left",
+        baseline: "middle",
+        alpha,
+        role: "caption",
+        maxWidth: innerW,
+      });
+      cursorX += drawn.width + spaceW;
+    }
+  }
+}

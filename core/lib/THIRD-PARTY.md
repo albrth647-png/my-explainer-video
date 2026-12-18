@@ -1,13 +1,13 @@
 # Licencias de terceros — `core/lib`
 
-Esta carpeta contiene la biblioteca de animaciones estándar (Canvas 2D) del motor. Las librerías se copiarán en la Fase 3 con sus avisos de copyright.
+Esta carpeta contiene la biblioteca de animaciones estándar (Canvas 2D) del motor. Las librerías se copiaron en la Fase 3 con sus avisos de copyright.
 
 ## html-to-video (librerías de animación)
 
 - Repo: https://github.com/wx4766/html-to-video
 - Licencia: MIT
 - Copyright (c) 2026 wx4766
-- Archivos previstos: `motion.js`, `camera.js`, `shapes.js`, `light.js`, `space.js`, `lens.js`, `brush.js`, `solid.js`, `atmos.js`, `scenes.js`, `styles.js`.
+- Archivos copiados: `motion.js`, `camera.js`, `shapes.js`, `figures.js`, `light.js`, `space.js`, `lens.js`, `brush.js`, `solid.js`, `atmos.js`, `scenes.js`, `styles.js`, y el adaptador `adapters/explainer.js`.
 
 ```text
 MIT License

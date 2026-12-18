@@ -1,7 +1,7 @@
 {
   "name": "reelvidra-render",
   "version": "4.0.0",
-  "description": "Deterministic 2D/2.5D video render engine for ReelVidra TikTok Shop product videos (Canvas 2D, Edge TTS, FFmpeg).",
+  "description": "Deterministic 2D/2.5D video render engine for ReelVidra product videos for TikTok, Facebook and YouTube (Canvas 2D, Edge TTS, FFmpeg).",
   "type": "module",
   "bin": {
     "reelvidra-render": "./core/cli.mjs"
@@ -24,7 +24,11 @@
     "video-render",
     "canvas",
     "motion-graphics",
-    "tiktok-shop",
+    "tiktok",
+    "facebook",
+    "youtube",
+    "shorts",
+    "reels",
     "kinetic-typography",
     "edge-tts"
   ],
@@ -33,7 +37,12 @@
     "qa": "node core/render/readcheck.mjs",
     "preview": "node core/render/server.mjs",
     "film": "node core/build-film.mjs",
-    "test": "node core/tests/run-all-tests.mjs"
+    "product:compose": "node core/product/compose.mjs",
+    "product:build": "node core/product/build-product.mjs",
+    "test": "node core/tests/run-all-tests.mjs",
+    "test:js": "node --test core/tests/*.test.mjs",
+    "test:py": "python3 core/tests/test_tts_align.py",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 --test-coverage-include='core/runtime/formats.js' --test-coverage-include='core/runtime/motion.js' --test-coverage-include='core/render/qc-video.mjs' --test core/tests/*.test.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.50.0"

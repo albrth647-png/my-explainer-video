@@ -18,9 +18,17 @@ import { launchHeadlessBrowser, resolveTargetUrl } from "./render/browser.mjs";
 import { runReadcheck } from "./render/readcheck.mjs";
 import { renderExplainer } from "./render/render-video.mjs";
 
+const FORMAT_DIMS = {
+  "9:16": [1080, 1920],
+  "4:5": [1080, 1350],
+  "1:1": [1080, 1080],
+  "16:9": [1920, 1080],
+};
+
 export async function buildCompleteFilm({
   target,
-  aspect = "16:9",
+  aspect = "9:16",
+  platform = "",
   fps = 30,
   outMp4,
   outWebp = null,
@@ -28,11 +36,12 @@ export async function buildCompleteFilm({
   withVoice = true,
   bgmOverride = null,
   skipQa = false,
+  skipQc = false,
 } = {}) {
   const browser = await launchHeadlessBrowser();
   try {
     if (!skipQa) {
-      const qa = await runReadcheck({ target, aspects: [aspect], samples: 6, browserInstance: browser });
+      const qa = await runReadcheck({ target, aspects: [aspect], platform, samples: 6, browserInstance: browser });
       if (!qa.passed) {
         throw new Error(`Readcheck QA failed for ${target} (${aspect}):\n` + JSON.stringify(qa.aspects[aspect].issues, null, 2));
       }
@@ -43,7 +52,8 @@ export async function buildCompleteFilm({
     const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: resolved.extraMount });
     let meta;
     try {
-      const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+      const dims = FORMAT_DIMS[aspect] || FORMAT_DIMS["9:16"];
+      const ctx = await browser.newContext({ viewport: { width: dims[0], height: dims[1] } });
       const page = await ctx.newPage();
       const extraQ = resolved.extraQuery ? `&${resolved.extraQuery}` : "";
       await page.goto(`${srv.baseUrl}${resolved.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1${extraQ}`, {
@@ -67,6 +77,7 @@ export async function buildCompleteFilm({
       if (withVoice && meta.narration) {
         voiceWav = path.join(tmpWork, "voice.wav");
         const outSrt = outMp4 ? outMp4.replace(/\.mp4$/i, ".srt") : path.join(tmpWork, "captions.srt");
+        const outCaptionsJson = outMp4 ? outMp4.replace(/\.mp4$/i, ".captions.json") : path.join(tmpWork, "captions.json");
         const pyBin = resolvePythonBin();
         execFileSync(
           pyBin,
@@ -75,11 +86,13 @@ export async function buildCompleteFilm({
             "--text",
             meta.narration,
             "--lang",
-            meta.lang || "en",
+            meta.lang || "es",
             "--out-wav",
             voiceWav,
             "--out-srt",
             outSrt,
+            "--out-json",
+            outCaptionsJson,
           ],
           { stdio: "pipe" }
         );
@@ -109,6 +122,7 @@ export async function buildCompleteFilm({
       const res = await renderExplainer({
         target,
         aspect,
+        platform,
         fps,
         duration: meta.duration,
         outMp4,
@@ -118,7 +132,15 @@ export async function buildCompleteFilm({
         browserInstance: browser,
       });
 
-      return { ok: true, id: meta.id, duration: meta.duration, aspect, outMp4, outWebp, outPoster };
+      if (outMp4 && !skipQc) {
+        const { runQcVideo } = await import("./render/qc-video.mjs");
+        const qc = await runQcVideo({ mp4: outMp4, aspect, platform, fps, minDuration: 15, maxDuration: 60 });
+        if (!qc.passed) {
+          throw new Error(`QC de video falló para ${outMp4}:\n` + JSON.stringify(qc.issues, null, 2));
+        }
+      }
+
+      return { ok: true, id: meta.id, duration: meta.duration, aspect, platform, outMp4, outWebp, outPoster };
     } finally {
       fs.rmSync(tmpWork, { recursive: true, force: true });
     }
@@ -139,7 +161,8 @@ if (isDirectCliRun(import.meta.url)) {
   };
   buildCompleteFilm({
     target: args[0],
-    aspect: getOpt("--aspect", "16:9"),
+    aspect: getOpt("--aspect", "9:16"),
+    platform: getOpt("--platform", ""),
     fps: Number(getOpt("--fps", "30")),
     outMp4: getOpt("--out"),
     outWebp: getOpt("--webp"),

@@ -1,27 +1,49 @@
 #!/usr/bin/env python3
 """
-explainer-video · core/audio/tts_align.py
-Free Neural TTS & Word/Sentence Timestamp Alignment:
-1. Primary: edge-tts (zero API key, neural English & Chinese voices + exact boundary cues -> captions.json + .srt).
-2. Offline Fallback: macOS `say` + FFmpeg (guarantees local offline tests & previews always succeed).
+reelvidra-render · core/audio/tts_align.py
+Free neural TTS (Edge TTS) + word/sentence timestamp alignment.
+Defaults to Latin American Spanish (es-MX-DaliaNeural / es-MX-JorgeNeural).
+Retries Edge TTS up to 3 times and fails closed when no voice or cues are produced.
 """
 
 import argparse
 import asyncio
 import json
 import os
-import platform
-import shutil
 import subprocess
 import tempfile
+import time
 
+MAX_ATTEMPTS = 3
+RETRY_DELAY_SECONDS = 1.5
+MAX_CUE_WORDS = 7
+MAX_CUE_CHARS = 56
 
 DEFAULT_VOICES = {
+    "es": "es-MX-DaliaNeural",
+    "es-mx": "es-MX-DaliaNeural",
+    "es-female": "es-MX-DaliaNeural",
+    "es-male": "es-MX-JorgeNeural",
     "en": "en-US-ChristopherNeural",
     "en-female": "en-US-AriaNeural",
     "zh": "zh-CN-YunxiNeural",
     "zh-female": "zh-CN-XiaoxiaoNeural",
 }
+
+
+def resolve_voice(lang: str = "es", voice: str = None) -> str:
+    if voice:
+        return voice
+    key = (lang or "es").strip().lower()
+    if key in DEFAULT_VOICES:
+        return DEFAULT_VOICES[key]
+    if key.startswith("es"):
+        return DEFAULT_VOICES["es"]
+    if key.startswith("en"):
+        return DEFAULT_VOICES["en"]
+    if key.startswith("zh"):
+        return DEFAULT_VOICES["zh"]
+    return DEFAULT_VOICES["es"]
 
 
 def format_srt_time(sec: float) -> str:
@@ -68,29 +90,32 @@ async def synthesize_edge_tts(text: str, voice: str, rate: str, out_mp3: str):
     return words, sentences
 
 
-def group_words_to_cues(words: list, max_words: int = 7) -> list:
+def _cue_char_len(words: list) -> int:
+    return sum(len(str(w.get("text", ""))) for w in words) + max(0, len(words) - 1)
+
+
+def group_words_to_cues(words: list, max_words: int = MAX_CUE_WORDS, max_chars: int = MAX_CUE_CHARS) -> list:
     if not words:
         return []
     cues = []
     buf = []
-    for w in words:
-        buf.append(w)
-        punct = w["text"].endswith((".", "!", "?", ",", ";", ":", "。", "！", "？"))
-        if len(buf) >= max_words or (punct and len(buf) >= 3):
-            cues.append({
-                "start": buf[0]["start"],
-                "end": max(buf[-1]["end"], round(buf[0]["start"] + 0.45, 3)),
-                "text": " ".join(x["text"] for x in buf),
-                "words": buf[:],
-            })
-            buf.clear()
-    if buf:
+
+    def flush():
         cues.append({
             "start": buf[0]["start"],
             "end": max(buf[-1]["end"], round(buf[0]["start"] + 0.45, 3)),
             "text": " ".join(x["text"] for x in buf),
             "words": buf[:],
         })
+        buf.clear()
+
+    for w in words:
+        buf.append(w)
+        punct = w["text"].endswith((".", "!", "?", ",", ";", ":", "。", "！", "？"))
+        if len(buf) >= max_words or _cue_char_len(buf) >= max_chars or (punct and len(buf) >= 3):
+            flush()
+    if buf:
+        flush()
     return cues
 
 
@@ -108,87 +133,68 @@ def probe_duration(media_path: str) -> float:
     return float(out)
 
 
-def fallback_offline_tts(text: str, out_wav: str, lang: str) -> tuple:
-    """Offline fallback using macOS `say` if available, else clean silence paced at natural WPM."""
+def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: str = None,
+                       lang: str = "es", voice: str = None, rate: str = "+0%") -> dict:
+    chosen_voice = resolve_voice(lang, voice)
     os.makedirs(os.path.dirname(os.path.abspath(out_wav)), exist_ok=True)
-    clauses = [s.strip() for s in text.replace("。", ".").replace("！", "!").split(".") if s.strip()]
-    if not clauses:
-        clauses = [text.strip() or "Explainer video"]
 
-    if platform.system().lower() == "darwin" and shutil.which("say"):
-        with tempfile.NamedTemporaryFile(suffix=".aiff", delete=False) as tf:
-            tmp_aiff = tf.name
+    words = []
+    sentences = []
+    cues = []
+    dur = 0.0
+    last_error = None
+
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        tmp_mp3 = None
         try:
-            voice_arg = ["-v", "Tingting"] if lang.startswith("zh") else ["-v", "Samantha"]
-            subprocess.run(["say", *voice_arg, "-o", tmp_aiff, text], check=True)
+            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tf:
+                tmp_mp3 = tf.name
+            words, sentences = asyncio.run(synthesize_edge_tts(text, chosen_voice, rate, tmp_mp3))
+            if not os.path.exists(tmp_mp3) or os.path.getsize(tmp_mp3) <= 512:
+                raise RuntimeError("Edge TTS returned an empty audio stream")
+            cues = group_words_to_cues(words) if words else [
+                {"start": s["start"], "end": s["end"], "text": s["text"]} for s in sentences
+            ]
+            if not cues:
+                raise RuntimeError("Edge TTS returned no word or sentence timings")
             subprocess.run([
-                "ffmpeg", "-y", "-i", tmp_aiff, "-ar", "48000", "-ac", "2", out_wav
+                "ffmpeg", "-y", "-i", tmp_mp3, "-ar", "48000", "-ac", "2", out_wav
             ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             dur = probe_duration(out_wav)
-        finally:
-            if os.path.exists(tmp_aiff):
-                os.unlink(tmp_aiff)
-    else:
-        # Pure deterministic silent timing track (155 WPM)
-        word_count = max(4, len(text.split()))
-        dur = max(2.5, word_count / 2.6)
-        subprocess.run([
-            "ffmpeg", "-y", "-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo:d={dur:.2f}", out_wav
-        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    total_chars = sum(len(c) for c in clauses) or 1
-    cursor = 0.08
-    cues = []
-    usable = max(1.0, dur - 0.2)
-    for cl in clauses:
-        seg_d = usable * (len(cl) / total_chars)
-        cues.append({
-            "start": round(cursor, 3),
-            "end": round(cursor + seg_d - 0.04, 3),
-            "text": cl,
-        })
-        cursor += seg_d
-    return dur, cues
-
-
-def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: str = None, lang: str = "en", voice: str = None, rate: str = "+0%", force_offline: bool = False) -> dict:
-    chosen_voice = voice or DEFAULT_VOICES.get(lang, DEFAULT_VOICES["en"])
-    os.makedirs(os.path.dirname(os.path.abspath(out_wav)), exist_ok=True)
-
-    engine_used = "edge-tts"
-    cues = []
-    words = []
-
-    if not force_offline:
-        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tf:
-            tmp_mp3 = tf.name
-        try:
-            words, sentences = asyncio.run(synthesize_edge_tts(text, chosen_voice, rate, tmp_mp3))
-            if os.path.getsize(tmp_mp3) > 512:
-                subprocess.run([
-                    "ffmpeg", "-y", "-i", tmp_mp3, "-ar", "48000", "-ac", "2", out_wav
-                ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                dur = probe_duration(out_wav)
-                cues = group_words_to_cues(words) if words else sentences
+            if dur <= 0.05:
+                raise RuntimeError("Edge TTS produced a zero-length voice track")
+            break
+        except Exception as exc:
+            last_error = exc
+            if os.path.exists(out_wav):
+                try:
+                    os.unlink(out_wav)
+                except OSError:
+                    pass
+            if attempt < MAX_ATTEMPTS:
+                time.sleep(RETRY_DELAY_SECONDS * attempt)
             else:
-                raise RuntimeError("Empty edge-tts stream")
-        except Exception:
-            engine_used = "offline-fallback"
-            dur, cues = fallback_offline_tts(text, out_wav, lang)
+                raise RuntimeError(
+                    f"Edge TTS failed after {MAX_ATTEMPTS} attempts (voice={chosen_voice}): {exc}"
+                ) from exc
         finally:
-            if os.path.exists(tmp_mp3):
-                os.unlink(tmp_mp3)
-    else:
-        engine_used = "offline-fallback"
-        dur, cues = fallback_offline_tts(text, out_wav, lang)
+            if tmp_mp3 and os.path.exists(tmp_mp3):
+                try:
+                    os.unlink(tmp_mp3)
+                except OSError:
+                    pass
 
     payload = {
-        "engine": engine_used,
+        "engine": "edge-tts",
         "voice": chosen_voice,
+        "lang": lang or "es",
         "duration": round(dur, 3),
         "cues": cues,
         "words": words,
+        "sentences": sentences,
     }
+    if last_error is not None and not cues:
+        raise RuntimeError(f"No voice cues generated: {last_error}")
     if out_json:
         with open(out_json, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, ensure_ascii=False)
@@ -198,13 +204,12 @@ def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: s
 
 
 def main():
-    p = argparse.ArgumentParser(description="Generate neural TTS voiceover + word-aligned captions")
+    p = argparse.ArgumentParser(description="Generate neural TTS voiceover + word-aligned captions (Edge TTS)")
     p.add_argument("--text", help="Narration script text")
     p.add_argument("--script-file", help="Path to text file containing narration")
-    p.add_argument("--lang", default="en", help="Language preset: en, en-female, zh, zh-female")
-    p.add_argument("--voice", default=None, help="Explicit edge-tts voice name")
+    p.add_argument("--lang", default="es", help="Language preset: es, es-female, es-male, en, en-female, zh, zh-female")
+    p.add_argument("--voice", default=None, help="Explicit edge-tts voice name (default: es-MX-DaliaNeural)")
     p.add_argument("--rate", default="+0%", help="Speech rate adjustment, e.g. +5%%")
-    p.add_argument("--offline", action="store_true", help="Force local offline TTS fallback")
     p.add_argument("--out-wav", required=True, help="Output 48kHz stereo WAV path")
     p.add_argument("--out-json", default=None, help="Output aligned captions JSON path")
     p.add_argument("--out-srt", default=None, help="Output SRT subtitle path")
@@ -217,17 +222,27 @@ def main():
     if not text:
         raise SystemExit("Provide --text or --script-file")
 
-    res = generate_voiceover(
-        text=text,
-        out_wav=args.out_wav,
-        out_json=args.out_json,
-        out_srt=args.out_srt,
-        lang=args.lang,
-        voice=args.voice,
-        rate=args.rate,
-        force_offline=args.offline,
-    )
-    print(json.dumps({"ok": True, "engine": res["engine"], "duration": res["duration"], "cues": len(res["cues"])}))
+    try:
+        res = generate_voiceover(
+            text=text,
+            out_wav=args.out_wav,
+            out_json=args.out_json,
+            out_srt=args.out_srt,
+            lang=args.lang,
+            voice=args.voice,
+            rate=args.rate,
+        )
+    except RuntimeError as exc:
+        print(f"TTS error: {exc}", flush=True)
+        raise SystemExit(1)
+
+    print(json.dumps({
+        "ok": True,
+        "engine": res["engine"],
+        "voice": res["voice"],
+        "duration": res["duration"],
+        "cues": len(res["cues"]),
+    }))
 
 
 if __name__ == "__main__":
