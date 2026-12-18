@@ -148,7 +148,7 @@ def build_master_mix(
             "-i",
             pre_wav,
             "-af",
-            "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json",
+            "loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json",
             "-f",
             "null",
             "-",
@@ -163,19 +163,18 @@ def build_master_mix(
                 measured = json.loads(json_match.group(0))
             except Exception:
                 measured = {}
-        # Pass 2: apply with measured values
+        # Pass 2: apply with measured values (no offset to avoid hot peaks)
         if measured.get("input_i"):
             af = (
-                f"loudnorm=I=-14:TP=-1.5:LRA=11:"
+                f"loudnorm=I=-14:TP=-2.0:LRA=11:"
                 f"measured_I={measured['input_i']}:"
                 f"measured_TP={measured['input_tp']}:"
                 f"measured_LRA={measured['input_lra']}:"
                 f"measured_thresh={measured['input_thresh']}:"
-                f"offset={measured.get('target_offset', 0)}:"
                 f"linear=true"
             )
         else:
-            af = "loudnorm=I=-14:TP=-1.5:LRA=11"
+            af = "loudnorm=I=-14:TP=-2.0:LRA=11"
         subprocess.run([
             "ffmpeg",
             "-y",
