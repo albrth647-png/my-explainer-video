@@ -195,6 +195,15 @@ jobs:
       - name: Build 2D product video
         if: ${{ env.ENGINE != 'manimgx' && env.ENGINE != 'hybrid' && env.TEMPLATE == 'product-hero' }}
         run: |
+          # Fallback: si el template no es product-hero, usar product-hero
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("work/${VIDEO_ID}/job.json")
+          job = json.loads(p.read_text())
+          if job.get("template") not in ("product-hero", "product-3d"):
+              job["template"] = "product-hero"
+          p.write_text(json.dumps(job, ensure_ascii=False, indent=2))
+          PY
           node core/product/build-product.mjs \
             --job "work/${VIDEO_ID}/job.json" \
             --out-dir "work/${VIDEO_ID}" \
