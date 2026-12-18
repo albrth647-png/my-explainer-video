@@ -25,6 +25,13 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   SH.dots(ctx, W, H, { step: 46, r: 1.2, color: "rgba(255,255,255,0.07)" });
   SH.glow(ctx, W * 0.5, H * 0.42, Math.max(W, H) * 0.52, props.accent, 0.22);
 
+  // Gentle whole-scene breath so the hero never freezes during long takes.
+  const bgBreath = 1 + 0.008 * Math.sin(t * 1.5);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(bgBreath, bgBreath);
+  ctx.translate(-W / 2, -H / 2);
+
   const enter = MO.expoOut(MO.seg(t, 0.15, 1.05));
   const lift = (1 - enter) * 44;
 
@@ -34,16 +41,18 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
     : { x: safe.x + safe.w * 0.2, y: safe.y + safe.h * 0.2, w: safe.w * 0.6, h: safe.h * 0.56 };
 
   const cam = props.motion === "kenburns"
-    ? { kind: "kenburns", from: [0.012, -0.008, 1.0], to: [-0.012, 0.008, 1.06], dur: d, ease: (x) => x * x * (3 - 2 * x) }
+    ? { kind: "kenburns", from: [0.03, -0.02, 1.0], to: [-0.03, 0.02, 1.12], dur: d, ease: (x) => x * x * (3 - 2 * x) }
     : props.motion === "breath"
       ? { kind: "zoom", from: 1.0, to: 1.035, center: [-0.02, 0.02], dur: d, loop: 0, ease: (x) => x * x * (3 - 2 * x) }
       : { kind: "static" };
 
+  const floatY = Math.sin(t * 1.2) * 8;
   ctx.save();
   ctx.globalAlpha *= enter;
   withCameraTransform(ctx, cameraTransform(t, W, H, cam), W, H, () => {
+    ctx.translate(0, floatY);
     // Soft studio spotlight behind the product
-    SH.glow(ctx, photoBox.x + photoBox.w * 0.5, photoBox.y + photoBox.h * 0.48, photoBox.w * 0.62, props.accent, 0.16);
+    SH.glow(ctx, photoBox.x + photoBox.w * 0.5, photoBox.y + photoBox.h * 0.48, photoBox.w * 0.62, props.accent, 0.16 + 0.06 * Math.sin(t * 1.7));
 
     if (props.showShadow) {
       drawGroundShadow(ctx, photoBox.x + photoBox.w * 0.5, photoBox.y + photoBox.h * 0.94, photoBox.w * 0.34, photoBox.h * 0.06, { alpha: 0.42 });
@@ -134,6 +143,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
     });
   }
 
+  ctx.restore();
   SH.vignette(ctx, W, H, 0.32);
   SH.grain(ctx, W, H, 0.035, 7);
 }
