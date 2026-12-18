@@ -16,7 +16,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   ctx.fillStyle = props.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
-  SH.glow(ctx, W * 0.5, H * 0.45, Math.max(W, H) * 0.55, props.accent, 0.2);
+  SH.glow(ctx, W * 0.5, H * 0.45, Math.max(W, H) * 0.55, props.accent, 0.14 + 0.1 * Math.sin(t * 1.4));
   SH.dots(ctx, W, H, { step: 48, r: 1.1, color: "rgba(255,255,255,0.06)" });
 
   const enter = MO.expoOut(MO.seg(t, 0.12, 0.9));
