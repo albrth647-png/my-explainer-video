@@ -52,6 +52,9 @@ jobs:
               "benefits": ["Gran sabor"],
               "cta": "Compra ahora"
             },
+            "script": "Este es un producto increible. Compralo ahora.",
+            "lang": "es",
+            "voice": "es-MX-DaliaNeural",
             "product3d": {
               "shape": "box",
               "material": "plastic",
