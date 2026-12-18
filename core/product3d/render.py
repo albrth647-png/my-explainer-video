@@ -101,6 +101,7 @@ def main():
     audio_path = None
     if script:
         voice_wav = args.out.replace(".mp4", "_voice.wav")
+        tts_err = ""
         tts_cmd = [
             "python", os.path.join(REPO_ROOT, "core", "audio", "tts_align.py"),
             "--text", script,
@@ -109,14 +110,18 @@ def main():
         ]
         if voice:
             tts_cmd += ["--voice", voice]
-        tts_proc = run_cmd(tts_cmd, cwd=REPO_ROOT)
-        if tts_proc.returncode == 0 and os.path.exists(voice_wav):
+        try:
+            tts_proc = run_cmd(tts_cmd, cwd=REPO_ROOT)
+        except Exception as e:
+            tts_proc = None
+            tts_err = str(e)
+        if tts_proc is not None and tts_proc.returncode == 0 and os.path.exists(voice_wav):
             audio_path = voice_wav
         else:
-            # Fail closed: if script provided but voice failed, fail
+            err_msg = tts_err if tts_proc is None else (tts_proc.stderr[-500:] or tts_proc.stdout[-500:])
             print(json.dumps({
                 "error": "tts failed",
-                "stderr": tts_proc.stderr[-500:],
+                "stderr": err_msg,
             }))
             sys.exit(1)
 
