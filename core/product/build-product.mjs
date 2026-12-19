@@ -171,6 +171,7 @@ export async function buildProductVideo({
     outWebp,
     outPoster,
     audioPath: mixPath,
+    workers: Math.max(1, Math.min(4, Number(process.env.RENDER_WORKERS || 2))),
   });
 
   // 7. Video QC gate
