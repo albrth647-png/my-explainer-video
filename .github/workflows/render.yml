@@ -199,14 +199,36 @@ jobs:
           print('job valido para video_id:', vid, 'engine:', engine, 'template:', template)
           PY
 
+      - name: Compute segment cache key
+        id: segkey
+        env:
+          JOB_JSON: ${{ matrix.job_json }}
+          CHUNK_INDEX: ${{ matrix.chunk_index }}
+        run: |
+          KEY=$(printf '%s|%s' "${JOB_JSON}" "${CHUNK_INDEX}" | sha256sum | cut -d' ' -f1)
+          echo "key=seg-${KEY}" >> "$GITHUB_OUTPUT"
+          echo "segment cache key: seg-${KEY}"
+
+      - name: Restore segment cache
+        id: segcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            out
+            work/${{ matrix.video_id }}
+          key: ${{ steps.segkey.outputs.key }}
+
+      - name: Prepare output dir
+        run: mkdir -p out
+
       - name: Install ManimGX (3D engine)
-        if: ${{ env.ENGINE == 'manimgx' || env.ENGINE == 'hybrid' }}
+        if: ${{ steps.segcache.outputs.cache-hit != 'true' && (env.ENGINE == 'manimgx' || env.ENGINE == 'hybrid') }}
         run: |
           python3 -m pip install --quiet manimgx
           python3 -c "import manimgx; print('manimgx OK')"
 
       - name: Build 3D product video (ManimGX)
-        if: ${{ env.ENGINE == 'manimgx' || env.ENGINE == 'hybrid' }}
+        if: ${{ steps.segcache.outputs.cache-hit != 'true' && (env.ENGINE == 'manimgx' || env.ENGINE == 'hybrid') }}
         run: |
           mkdir -p out
           python3 core/product3d/render.py \
@@ -223,7 +245,7 @@ jobs:
           ffmpeg -y -i "out/${VIDEO_ID}.mp4" -frames:v 1 -q:v 2 "out/${VIDEO_ID}-preview.webp" 2>/dev/null || true
 
       - name: Build 2D product video
-        if: ${{ env.ENGINE != 'manimgx' && env.ENGINE != 'hybrid' && env.TEMPLATE == 'product-hero' }}
+        if: ${{ steps.segcache.outputs.cache-hit != 'true' && env.ENGINE != 'manimgx' && env.ENGINE != 'hybrid' && env.TEMPLATE == 'product-hero' }}
         run: |
           # Fallback: si el template no es product-hero, usar product-hero
           python3 -c 'import json, pathlib, os; vid=os.environ["VIDEO_ID"]; p=pathlib.Path("work/"+vid+"/job.json"); j=json.loads(p.read_text()); j["template"]="product-hero" if j.get("template") not in ("product-hero","product-3d") else j.get("template"); p.write_text(json.dumps(j,ensure_ascii=False,indent=2))' 
@@ -235,7 +257,7 @@ jobs:
             --skip-qc
 
       - name: Build explainer video (standard templates)
-        if: ${{ env.ENGINE != 'manimgx' && env.ENGINE != 'hybrid' && env.TEMPLATE != 'product-hero' }}
+        if: ${{ steps.segcache.outputs.cache-hit != 'true' && env.ENGINE != 'manimgx' && env.ENGINE != 'hybrid' && env.TEMPLATE != 'product-hero' }}
         run: |
           node core/build-film.mjs "templates/${TEMPLATE}/index.html" \
             --aspect 9:16 \
@@ -361,6 +383,11 @@ jobs:
 
       - name: Install Node dependencies
         run: npm ci
+
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet -r requirements.txt
 
       - name: Download chunks
         uses: actions/download-artifact@v4

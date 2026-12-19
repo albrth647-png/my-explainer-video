@@ -111,8 +111,9 @@ export function stitchChunks({
     fs.mkdirSync(path.dirname(path.resolve(webpPath)), { recursive: true });
     // 5s animated webp at 15fps, 640px wide
     const tmpFrames = fs.mkdtempSync(path.join(os.tmpdir(), "stitch-webp-"));
-    run("ffmpeg", ["-y", "-i", absOut, "-vf", "fps=15,scale=640:-1", "-q:v", "5", path.join(tmpFrames, "f_%04d.jpg")], { stdio: "ignore" });
-    const py = `
+    try {
+      run("ffmpeg", ["-y", "-i", absOut, "-vf", "fps=15,scale=640:-1", "-q:v", "5", path.join(tmpFrames, "f_%04d.jpg")], { stdio: "ignore" });
+      const py = `
 import glob, os, sys
 from PIL import Image
 files = sorted(glob.glob(os.path.join(sys.argv[1], 'f_*.jpg')))[:75]
@@ -125,8 +126,12 @@ if not frames:
 dur_ms = max(20, round(1000.0 / 15.0))
 frames[0].save(sys.argv[2], format='WEBP', save_all=True, append_images=frames[1:], duration=dur_ms, loop=0, quality=78, method=3)
 `;
-    execFileSync(process.env.PYTHON || "python3", ["-c", py, tmpFrames, path.resolve(webpPath)]);
-    fs.rmSync(tmpFrames, { recursive: true, force: true });
+      execFileSync(process.env.PYTHON || "python3", ["-c", py, tmpFrames, path.resolve(webpPath)]);
+    } catch (e) {
+      console.error("webp preview skipped:", e?.message || e);
+    } finally {
+      try { fs.rmSync(tmpFrames, { recursive: true, force: true }); } catch {}
+    }
   }
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
