@@ -26,7 +26,7 @@ export function buildProductScenes(job) {
       props: {
         title: product.title,
         subtitle: product.brand || "Hecho para tu día a día",
-        price: product.price || "",
+        price: "",
         bg: palette.bg,
         accent: palette.accent,
         motion: "kenburns",
