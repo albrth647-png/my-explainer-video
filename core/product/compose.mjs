@@ -42,6 +42,7 @@ export function composeProductVideo({
   photoFiles = [],
   logoFile = null,
   captionsFile = null,
+  sceneFiles = [],
   repoRoot = REPO_ROOT,
 } = {}) {
   if (!outDir) throw new Error("outDir is required");
@@ -76,11 +77,25 @@ export function composeProductVideo({
     logoSrc = `./assets/${name}`;
   }
 
+  const sceneEntries = [];
+  if (Array.isArray(sceneFiles)) {
+    for (const item of sceneFiles) {
+      const id = String(item?.id || "").trim();
+      const srcScene = path.resolve(item?.path || item?.file || "");
+      if (!/^[a-z0-9-]{1,40}$/.test(id)) throw new Error(`Invalid scene id: ${id}`);
+      if (!fs.existsSync(srcScene)) throw new Error(`Scene image not found: ${srcScene}`);
+      const sceneName = `scene-${id}.png`;
+      fs.copyFileSync(srcScene, path.join(assetsDir, sceneName));
+      sceneEntries.push({ id, src: `./assets/${sceneName}` });
+    }
+  }
+
   const captions = readCaptions(captionsFile);
   const renderJob = {
     ...job,
     photos: job.photos.map((photo, i) => ({ ...photo, src: `./assets/${assetNames[i]}` })),
     logo: logoSrc,
+    scenes: sceneEntries,
   };
 
   const relToRoot = path.relative(outAbs, path.resolve(repoRoot)).split(path.sep).join("/");
@@ -121,6 +136,7 @@ export function composeProductVideo({
     job: jobPath,
     captions: captionsPath,
     assets: assetNames.map((name) => path.join(assetsDir, name)),
+    scenes: sceneEntries,
     logo: logoFile ? path.join(assetsDir, `logo${path.extname(logoFile).toLowerCase() || ".png"}`) : null,
     playerUrl,
     captionsCount: captions.length,

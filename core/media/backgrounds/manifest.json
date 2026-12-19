@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "default": "studio-neutral",
+  "sceneBackgrounds": {
+    "hero": "studio-neutral",
+    "zoom": "studio-warm",
+    "lifestyle": "kitchen",
+    "detail": "studio-dark",
+    "cta": "studio-dark"
+  },
+  "backgrounds": {
+    "studio-neutral": {
+      "title": "Estudio neutro",
+      "type": "spec",
+      "wall": ["#f1f3f6", "#d7dde6"],
+      "surface": ["#ccd3dd", "#aeb8c6"],
+      "horizon": 0.69,
+      "light": { "x": 0.5, "y": 0.14, "color": "#ffffff", "strength": 0.5 },
+      "vignette": 0.2,
+      "grain": 0.02
+    },
+    "studio-warm": {
+      "title": "Estudio cálido",
+      "type": "spec",
+      "wall": ["#f7ecdc", "#e6d2b8"],
+      "surface": ["#d3b58c", "#b08c5c"],
+      "horizon": 0.68,
+      "light": { "x": 0.32, "y": 0.2, "color": "#fff1d6", "strength": 0.55 },
+      "vignette": 0.24,
+      "grain": 0.025
+    },
+    "studio-cool": {
+      "title": "Estudio frío",
+      "type": "spec",
+      "wall": ["#e6eef9", "#c3d3e8"],
+      "surface": ["#a9bdd7", "#7f97b8"],
+      "horizon": 0.69,
+      "light": { "x": 0.7, "y": 0.18, "color": "#e6f2ff", "strength": 0.5 },
+      "vignette": 0.22,
+      "grain": 0.02
+    },
+    "studio-dark": {
+      "title": "Estudio oscuro",
+      "type": "spec",
+      "wall": ["#121826", "#080b13"],
+      "surface": ["#1a2233", "#0b0f18"],
+      "horizon": 0.7,
+      "light": { "x": 0.5, "y": 0.24, "color": "#9fd8ff", "strength": 0.35 },
+      "vignette": 0.4,
+      "grain": 0.03
+    },
+    "kitchen": {
+      "title": "Cocina",
+      "type": "spec",
+      "wall": ["#f6ead8", "#ead6b9"],
+      "surface": ["#d9bd96", "#b38e60"],
+      "horizon": 0.66,
+      "light": { "x": 0.2, "y": 0.2, "color": "#fff0d0", "strength": 0.6 },
+      "vignette": 0.22,
+      "grain": 0.025
+    },
+    "living": {
+      "title": "Sala",
+      "type": "spec",
+      "wall": ["#ece6db", "#d8cdbb"],
+      "surface": ["#b9a98f", "#8f7d61"],
+      "horizon": 0.68,
+      "light": { "x": 0.78, "y": 0.18, "color": "#fff4e0", "strength": 0.5 },
+      "vignette": 0.24,
+      "grain": 0.025
+    },
+    "outdoor": {
+      "title": "Exterior",
+      "type": "spec",
+      "wall": ["#cfe8ff", "#eaf5ff"],
+      "surface": ["#9dbb84", "#6f8d5c"],
+      "horizon": 0.63,
+      "light": { "x": 0.24, "y": 0.12, "color": "#fff8e0", "strength": 0.65 },
+      "vignette": 0.2,
+      "grain": 0.02
+    }
+  }
+}

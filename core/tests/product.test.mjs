@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateJob, parseJobJson, JobValidationError } from "../product/job.schema.mjs";
 import { buildProductHeroScenes, getSceneAt, parsePriceValue } from "../product/templates/product-hero.js";
+import { buildProductScenes } from "../product/templates/product-scenes.js";
 import { composeProductVideo } from "../product/compose.mjs";
 import { isAllowedRemoteAssetUrl } from "../product/prepare-assets.mjs";
 import { sendRenderCallback } from "../product/callback.mjs";
@@ -203,4 +204,60 @@ test("30-second example product job is valid", () => {
   const scenes = buildProductHeroScenes(job);
   const sum = scenes.reduce((total, scene) => total + scene.duration, 0);
   assert.ok(Math.abs(sum - job.duration) < 0.001, `sum ${sum} should equal ${job.duration}`);
+});
+
+test("sceneStyle and background are validated with safe defaults", () => {
+  const base = readExample();
+  const def = validateJob(base);
+  assert.equal(def.sceneStyle, "classic");
+  assert.equal(def.background, "auto");
+  const scenesJob = validateJob({ ...base, sceneStyle: "photo-scenes", background: "kitchen" });
+  assert.equal(scenesJob.sceneStyle, "photo-scenes");
+  assert.equal(scenesJob.background, "kitchen");
+  assert.throws(() => validateJob({ ...base, sceneStyle: "ai-scenes" }), /sceneStyle/);
+  assert.throws(() => validateJob({ ...base, background: "../evil" }), /background/);
+});
+
+test("photo-scenes timeline has 5 scenes, is deterministic and sums to duration", () => {
+  const job = validateJob({ ...readExample(), sceneStyle: "photo-scenes" });
+  const a = buildProductScenes(job);
+  const b = buildProductScenes(job);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.map((scene) => scene.id), ["hero", "zoom", "lifestyle", "detail", "cta"]);
+  assert.deepEqual(a.map((scene) => scene.component), ["SceneStage", "SceneStage", "SceneStage", "FeatureCallout", "EndCardCTA"]);
+  assert.equal(a[0].props.imageKey, "scene:hero");
+  assert.equal(a[3].props.imageKey, "scene:detail");
+  const sum = a.reduce((total, scene) => total + scene.duration, 0);
+  assert.ok(Math.abs(sum - job.duration) < 0.001, `sum ${sum} should equal ${job.duration}`);
+});
+
+test("resolveSceneProps maps scene: keys to loaded scene images", () => {
+  const sceneImage = { src: "./assets/scene-hero.png" };
+  const props = resolveSceneProps({ props: { title: "x", imageKey: "scene:hero" } }, { sceneImages: { hero: sceneImage } });
+  assert.equal(props.image, sceneImage);
+  assert.equal("imageKey" in props, false);
+});
+
+test("compose copies scene files and embeds them in the render job", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "product-scenes-compose-"));
+  try {
+    const job = readExample();
+    const sceneSrc = path.join(tmp, "scene-hero.png");
+    fs.copyFileSync(EXAMPLE_PNG, sceneSrc);
+    const outDir = path.join(tmp, "work");
+    const res = composeProductVideo({
+      job,
+      outDir,
+      photoFiles: [EXAMPLE_PNG],
+      sceneFiles: [{ id: "hero", path: sceneSrc }],
+      repoRoot: ROOT,
+    });
+    assert.equal(res.scenes.length, 1);
+    assert.equal(res.scenes[0].src, "./assets/scene-hero.png");
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "scene-hero.png")));
+    const embedded = JSON.parse(fs.readFileSync(res.job, "utf-8"));
+    assert.equal(embedded.scenes[0].id, "hero");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

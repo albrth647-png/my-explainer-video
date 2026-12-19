@@ -19,7 +19,7 @@ core/components/
     └── preview.html    # Preview del componente
 ```
 
-## Catálogo de componentes (Fase 3)
+## Catálogo de componentes (Fase 3 — 16 componentes)
 
 | Componente | Props principales | Uso |
 |---|---|---|
@@ -38,6 +38,8 @@ core/components/
 | `Backgrounds` | `kind` (`studio`, `light`, `neon`, `paper`), `bg`, `accent` | Fondos base reutilizables. |
 | `BadgeLoop` | `label`, `sublabel`, `icon`, `bg`, `accent` | Sello o sticker con anillo giratorio y pulso. |
 | `LogoReveal` | `brand`, `tagline`, `logo`, `bg`, `accent` | Cierre de marca con logo o monograma y tagline. |
+| `BloomOverlay` | `intensity`, `radius`, `threshold`, `color`, `mode` | Overlay de bloom/glow inspirado en CapCut bloomEffectMaterial. Solo actúa sobre píxeles brillantes. |
+| `SceneStage` | `image`, `title`, `subtitle`, `price`, `bg`, `accent`, `motion`, `scrim` | Escena precompuesta a pantalla completa (producto real sobre fondo del catálogo) con cámara lenta y texto encima. |
 
 ## Contrato
 

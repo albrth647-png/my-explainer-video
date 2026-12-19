@@ -24,6 +24,8 @@ import * as BadgeLoopComponent from "./BadgeLoop/component.js";
 import * as BadgeLoopSchema from "./BadgeLoop/schema.js";
 import * as LogoRevealComponent from "./LogoReveal/component.js";
 import * as LogoRevealSchema from "./LogoReveal/schema.js";
+import * as SceneStageComponent from "./SceneStage/component.js";
+import * as SceneStageSchema from "./SceneStage/schema.js";
 import * as CaptionsComponent from "./Captions/component.js";
 import * as CaptionsSchema from "./Captions/schema.js";
 import * as TransitionsComponent from "./Transitions/component.js";
@@ -33,7 +35,7 @@ function entry(component, schema) {
   return { ...component, defaultProps: schema.defaultProps, validate: schema.validate };
 }
 
-/** Standard component registry (Phase 3: 15 components). */
+/** Standard component registry (16 components, including SceneStage). */
 export const registry = {
   ProductHero: entry(ProductHeroComponent, ProductHeroSchema),
   KineticHook: entry(KineticHookComponent, KineticHookSchema),
@@ -50,6 +52,7 @@ export const registry = {
   Backgrounds: entry(BackgroundsComponent, BackgroundsSchema),
   BadgeLoop: entry(BadgeLoopComponent, BadgeLoopSchema),
   LogoReveal: entry(LogoRevealComponent, LogoRevealSchema),
+  SceneStage: entry(SceneStageComponent, SceneStageSchema),
 };
 
 export default registry;

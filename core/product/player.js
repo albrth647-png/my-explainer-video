@@ -7,6 +7,7 @@
 import { ExplainerStage } from "../runtime/stage.js";
 import { registry } from "../components/_registry.js";
 import { buildProductHeroScenes, getSceneAt } from "./templates/product-hero.js";
+import { buildProductScenes } from "./templates/product-scenes.js";
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -17,19 +18,20 @@ function loadImage(src) {
   });
 }
 
-function resolveImageKey(key, images, logo) {
+function resolveImageKey(key, images, logo, sceneImages = {}) {
   if (!key) return null;
   if (key === "logo") return logo;
+  if (key.startsWith("scene:")) return sceneImages[key.slice(6)] || null;
   const match = /^photo-(\d+)$/.exec(key);
   if (!match) return null;
   const idx = Number(match[1]) - 1;
   return images[idx] || images[0] || null;
 }
 
-export function resolveSceneProps(scene, { images = [], logo = null } = {}) {
+export function resolveSceneProps(scene, { images = [], logo = null, sceneImages = {} } = {}) {
   const props = { ...scene.props };
   if (props.imageKey) {
-    props.image = resolveImageKey(props.imageKey, images, logo);
+    props.image = resolveImageKey(props.imageKey, images, logo, sceneImages);
     delete props.imageKey;
   }
   return props;
@@ -54,7 +56,8 @@ function drawTransitionDip(stage, scenes, t, color) {
 
 export async function startProductVideo(job, captions = []) {
   if (!job || !job.product) throw new Error("Missing product job");
-  const scenes = buildProductHeroScenes(job);
+  const usePhotoScenes = job.sceneStyle === "photo-scenes" && Array.isArray(job.scenes) && job.scenes.length > 0;
+  const scenes = usePhotoScenes ? buildProductScenes(job) : buildProductHeroScenes(job);
   const stage = new ExplainerStage({
     aspect: job.aspect || "9:16",
     platform: job.platform || "tiktok",
@@ -69,9 +72,15 @@ export async function startProductVideo(job, captions = []) {
 
   const images = await Promise.all((job.photos || []).map((photo) => loadImage(photo.src)));
   const logo = job.logo ? await loadImage(job.logo) : null;
+  const sceneImages = {};
+  if (usePhotoScenes) {
+    await Promise.all((job.scenes || []).map(async (scene) => {
+      sceneImages[scene.id] = await loadImage(scene.src);
+    }));
+  }
   const preparedScenes = scenes.map((scene) => ({
     ...scene,
-    resolvedProps: resolveSceneProps(scene, { images, logo }),
+    resolvedProps: resolveSceneProps(scene, { images, logo, sceneImages }),
   }));
 
   stage.start((t) => {

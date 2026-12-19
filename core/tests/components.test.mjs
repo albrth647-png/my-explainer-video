@@ -87,13 +87,13 @@ function assertTextsInsideSafe(stage) {
   }
 }
 
-test("standard component registry exposes 15 entries with draw, validate and defaults", () => {
+test("standard component registry exposes 16 entries with draw, validate and defaults", () => {
   const names = [
     "ProductHero", "PhotoKenBurns", "KineticHook", "BenefitCards", "FeatureCallout",
     "BeforeAfter", "PriceTag", "StarRating", "StepFlow", "EndCardCTA", "Transitions",
-    "Captions", "Backgrounds", "BadgeLoop", "LogoReveal",
+    "Captions", "Backgrounds", "BadgeLoop", "LogoReveal", "SceneStage",
   ];
-  assert.equal(Object.keys(registry).length, 15);
+  assert.equal(Object.keys(registry).length, 16);
   for (const name of names) {
     const entry = registry[name];
     assert.ok(entry, `${name} missing from registry`);
@@ -171,7 +171,7 @@ test("EndCardCTA draws title, price and CTA inside the safe box", () => {
   assert.ok(texts.includes("Compra ahora"));
 });
 
-test("all 15 components render at the first and last frame without throwing", () => {
+test("all 16 components render at the first and last frame without throwing", () => {
   for (const name of Object.keys(registry)) {
     for (const t of [0, 5.9]) {
       const stage = makeFakeStage();

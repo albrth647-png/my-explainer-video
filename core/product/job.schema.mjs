@@ -26,6 +26,7 @@ const MUSIC_NAMES = new Set([
 const TOP_KEYS = new Set([
   "video_id", "template", "product", "photos", "logo", "palette", "voice", "lang", "script",
   "duration", "fps", "size", "music", "platform", "aspect", "events", "brand", "captions",
+  "sceneStyle", "background",
 ]);
 const PRODUCT_KEYS = new Set([
   "title", "price", "compareAt", "benefits", "cta", "hook", "rating", "reviews",
@@ -240,6 +241,19 @@ export function validateJob(raw) {
 
   const brand = optionalString(raw.brand, "brand", { max: 40 });
 
+  const sceneStyleRaw = raw.sceneStyle === undefined || raw.sceneStyle === null
+    ? "classic"
+    : String(raw.sceneStyle).trim();
+  if (!["classic", "photo-scenes"].includes(sceneStyleRaw)) {
+    fail("must be classic or photo-scenes", "sceneStyle");
+  }
+  const backgroundRaw = raw.background === undefined || raw.background === null || raw.background === ""
+    ? "auto"
+    : String(raw.background).trim();
+  if (!/^(auto|[a-z0-9-]{1,40})$/.test(backgroundRaw)) {
+    fail("must be auto or a background id", "background");
+  }
+
   return {
     video_id: videoId,
     template,
@@ -259,6 +273,8 @@ export function validateJob(raw) {
     events: validateEvents(raw.events),
     brand,
     captions: validateCaptions(raw.captions),
+    sceneStyle: sceneStyleRaw,
+    background: backgroundRaw,
   };
 }
 

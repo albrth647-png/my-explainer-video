@@ -35,7 +35,7 @@ function hookWords(product) {
   return (words.length ? words : ["Producto"]).slice(0, 5);
 }
 
-function allocateDurations(specs, totalSeconds) {
+export function allocateDurations(specs, totalSeconds) {
   const totalWeight = specs.reduce((sum, s) => sum + s.weight, 0) || 1;
   const minMs = 900;
   const targetMs = Math.round(totalSeconds * 1000);

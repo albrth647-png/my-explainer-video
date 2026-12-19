@@ -22,6 +22,7 @@ import { runQcVideo } from "../render/qc-video.mjs";
 import { validateJob } from "./job.schema.mjs";
 import { prepareJobAssets } from "./prepare-assets.mjs";
 import { composeProductVideo } from "./compose.mjs";
+import { prepareSceneImages } from "./scene-composer.mjs";
 
 function runPython(script, args) {
   const py = resolvePythonBin();
@@ -69,6 +70,30 @@ export async function buildProductVideo({
   // 1. Assets
   const assets = await prepareJobAssets({ job, outDir: path.join(workDir, "prepared"), repoRoot });
 
+  // 1b. Camino A: compose the product cutout over catalog backgrounds (hero, zoom, lifestyle, detail, cta).
+  let sceneFiles = [];
+  let effectiveJob = job;
+  if (job.sceneStyle === "photo-scenes") {
+    const firstPhoto = assets.photos[0];
+    if (firstPhoto && firstPhoto.mode === "cutout") {
+      try {
+        const composedScenes = prepareSceneImages({
+          cutoutFile: assets.photoFiles[0],
+          outDir: path.join(workDir, "prepared", "scenes"),
+          background: job.background,
+          repoRoot,
+        });
+        sceneFiles = composedScenes.scenes;
+      } catch (err) {
+        console.error(`Scene composition fallback to classic: ${err?.message || err}`);
+        effectiveJob = { ...job, sceneStyle: "classic" };
+      }
+    } else {
+      console.error("Scene composition fallback to classic: photo was not cut out (frame mode)");
+      effectiveJob = { ...job, sceneStyle: "classic" };
+    }
+  }
+
   // 2. Voice + word-aligned captions
   const scriptPath = path.join(workDir, "script.txt");
   const voicePath = path.join(workDir, "voice.wav");
@@ -94,11 +119,12 @@ export async function buildProductVideo({
 
   // 3. Compose HTML scene
   const composed = composeProductVideo({
-    job,
+    job: effectiveJob,
     outDir: workDir,
     photoFiles: assets.photoFiles,
     logoFile: assets.logo,
     captionsFile: captionsPath,
+    sceneFiles,
     repoRoot,
   });
 
@@ -168,6 +194,8 @@ export async function buildProductVideo({
     duration: job.duration,
     fps: job.fps,
     platform: job.platform,
+    sceneStyle: effectiveJob.sceneStyle,
+    scenes: sceneFiles.map((scene) => scene.id),
     outMp4,
     outPoster,
     outWebp,
