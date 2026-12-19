@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.set.outputs.matrix }}
+      stitch_matrix: ${{ steps.set.outputs.stitch_matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -72,6 +73,8 @@ jobs:
               raise SystemExit('Se permiten como maximo 20 jobs por ejecucion')
 
           include = []
+          stitch_include = []
+          seen_stitch = set()
           for idx, job in enumerate(items):
               if not isinstance(job, dict):
                   raise SystemExit(f'jobs[{idx}] debe ser un objeto JSON')
@@ -91,10 +94,14 @@ jobs:
                       'chunk_count': chunk_count,
                       'chunked': chunk_count > 1,
                   })
+              if chunk_count > 1 and vid not in seen_stitch:
+                  seen_stitch.add(vid)
+                  stitch_include.append({'video_id': vid})
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
               f.write('matrix=' + json.dumps({'include': include}, ensure_ascii=False) + '\n')
-          print(f'jobs en matrix: {len(include)} (chunked videos expanded)')
+              f.write('stitch_matrix=' + json.dumps({'include': stitch_include}, ensure_ascii=False) + '\n')
+          print(f'jobs en matrix: {len(include)} (chunked videos expanded); stitch: {len(stitch_include)}')
           PY
 
   render:
@@ -301,14 +308,14 @@ jobs:
           fi
 
   stitch:
-    needs: render
-    if: ${{ matrix.chunk_index == 0 && matrix.chunked == true }}
+    needs: [plan, render]
+    if: ${{ needs.plan.outputs.stitch_matrix != '{"include":[]}' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 20
-      matrix: ${{ fromJSON(needs.render.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.stitch_matrix) }}
     env:
       WORKER_URL: ${{ vars.WORKER_URL || 'https://gat.relvidra.workers.dev' }}
     steps:

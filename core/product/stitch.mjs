@@ -161,5 +161,4 @@ if (isDirectCliRun(import.meta.url)) {
     process.exit(1);
   }
 }
-EOF
-echo written
+
