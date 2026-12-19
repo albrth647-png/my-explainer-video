@@ -61,7 +61,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
       ? { kind: "breath", from: 1.0, to: 1.035 }
       : { kind: "static" };
 
-  const floatY = Math.sin(t * 1.2) * 8;
+  const floatY = Math.sin(t * 2) * 6;
   ctx.save();
   ctx.globalAlpha *= enter;
   withCameraTransform(ctx, cameraTransform(t, W, H, cam), W, H, () => {

@@ -57,6 +57,11 @@ export class ExplainerStage {
     this.playing = !this.captureMode;
     this.frameTexts = [];
     this.renderCallback = null;
+
+    // Layer cache (dirty flags) — inspirado en CapCut Brush2D dirty flags (Cache/Unchanged).
+    // Permite cachear capas estaticas (fondos, watermarks) y solo redibujar las dirty.
+    this._layerCache = new Map();   // name -> offscreen canvas
+    this._dirtyLayers = new Set();   // set de nombres de capas dirty
     this._rafId = null;
     this._lastWallMs = null;
 
@@ -518,6 +523,8 @@ export class ExplainerStage {
       maxWidth: maxW,
       alpha,
       role: "caption",
+      strokeColor: "rgba(0,0,0,0.6)",
+      strokeWidth: 2,
     });
   }
 
@@ -590,6 +597,7 @@ export class ExplainerStage {
   seekTo(t) {
     this.currentTime = clamp(t, 0, this.meta.duration);
     this.frameTexts = [];
+    this.invalidateAllLayers();
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.W, this.H);
 
@@ -599,6 +607,84 @@ export class ExplainerStage {
     this._drawSafeOverlay();
     if (this._hudUpdate) this._hudUpdate(this.currentTime);
     window.READY = true;
+  }
+
+  /**
+   * Marca una capa como dirty (necesita redibujarse).
+   * Inspirado en CapCut Brush2D dirty flags (Cache/Unchanged).
+   */
+  invalidateLayer(name) {
+    this._dirtyLayers.add(name);
+  }
+
+  /**
+   * Marca todas las capas cacheadas como dirty.
+   * Se llama automáticamente en seekTo (el tiempo cambió).
+   */
+  invalidateAllLayers() {
+    for (const name of this._layerCache.keys()) {
+      this._dirtyLayers.add(name);
+    }
+  }
+
+  /**
+   * Indica si una capa necesita redibujarse.
+   */
+  isLayerDirty(name) {
+    return this._dirtyLayers.has(name) || !this._layerCache.has(name);
+  }
+
+  /**
+   * Obtiene (o crea) el canvas cacheado de una capa.
+   * Si la capa está dirty, ejecuta drawFn para redibujarla.
+   * Si está clean, retorna el canvas cacheado sin redibujar.
+   *
+   * @param {string} name - nombre de la capa
+   * @param {Function} drawFn - (ctx, W, H) => void, dibuja el contenido de la capa
+   * @returns {HTMLCanvasElement|OffscreenCanvas} canvas cacheado
+   */
+  cacheLayer(name, drawFn) {
+    if (typeof document === "undefined") return null;
+    let canvas = this._layerCache.get(name);
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.width = this.W;
+      canvas.height = this.H;
+      this._layerCache.set(name, canvas);
+      this._dirtyLayers.add(name); // nueva capa siempre dirty
+    }
+    if (this._dirtyLayers.has(name)) {
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.W, this.H);
+      drawFn(ctx, this.W, this.H);
+      this._dirtyLayers.delete(name);
+    }
+    return canvas;
+  }
+
+  /**
+   * Compone todas las capas cacheadas sobre el canvas principal.
+   * Las capas se dibujan en el orden de registro.
+   *
+   * @param {string[]} layerNames - nombres de capas en orden de composición
+   */
+  compositeLayers(layerNames) {
+    const ctx = this.ctx;
+    for (const name of layerNames) {
+      const canvas = this._layerCache.get(name);
+      if (canvas) {
+        ctx.drawImage(canvas, 0, 0);
+      }
+    }
+  }
+
+  /**
+   * Limpia el cache de capas (libera memoria).
+   */
+  clearLayerCache() {
+    this._layerCache.clear();
+    this._dirtyLayers.clear();
   }
 
   start(renderCallback) {
