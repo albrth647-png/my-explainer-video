@@ -76,18 +76,31 @@ jobs:
               if not isinstance(job, dict):
                   raise SystemExit(f'jobs[{idx}] debe ser un objeto JSON')
               vid = str(job.get('video_id') or '').strip()
-              include.append({
-                  'job_json': json.dumps(job, ensure_ascii=False),
-                  'video_id': vid,
-              })
+              duration = float(job.get('duration') or 15)
+              fps = float(job.get('fps') or 30)
+              # Fase 4: trocear solo si el video es largo (> 90 s).
+              if duration > 90:
+                  chunk_count = min(8, max(2, int((duration + 59) // 60)))
+              else:
+                  chunk_count = 1
+              for ci in range(chunk_count):
+                  include.append({
+                      'job_json': json.dumps(job, ensure_ascii=False),
+                      'video_id': vid,
+                      'chunk_index': ci,
+                      'chunk_count': chunk_count,
+                      'chunked': chunk_count > 1,
+                  })
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
               f.write('matrix=' + json.dumps({'include': include}, ensure_ascii=False) + '\n')
-          print(f'jobs en matrix: {len(include)}')
+          print(f'jobs en matrix: {len(include)} (chunked videos expanded)')
           PY
 
   render:
     needs: plan
+    outputs:
+      matrix: ${{ toJSON(matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -96,6 +109,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       WORKER_URL: ${{ vars.WORKER_URL || 'https://gat.relvidra.workers.dev' }}
+      CHUNK_INDEX: ${{ matrix.chunk_index }}
+      CHUNK_COUNT: ${{ matrix.chunk_count }}
 
     steps:
       - name: Checkout
@@ -218,7 +233,7 @@ jobs:
         if: ${{ inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
-          name: render-${{ matrix.video_id }}
+          name: render-${{ matrix.video_id }}-c${{ matrix.chunk_index }}
           path: |
             out/${{ matrix.video_id }}.mp4
             out/${{ matrix.video_id }}-poster.webp
@@ -228,7 +243,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload to Google Drive
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && matrix.chunk_count == 1 }}
         env:
           RCLONE_CONF: ${{ secrets.RCLONE_CONFIG }}
         run: |
@@ -252,7 +267,7 @@ jobs:
           echo "Video subido a Drive para ${VIDEO_ID}"
 
       - name: Callback done
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && matrix.chunk_count == 1 }}
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           DRIVE_LINK: ${{ env.DRIVE_LINK }}
@@ -272,7 +287,7 @@ jobs:
             --content-type video/mp4
 
       - name: Callback failed
-        if: ${{ failure() && !inputs.dry_run }}
+        if: ${{ failure() && !inputs.dry_run && matrix.chunk_count == 1 }}
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
         run: |
@@ -284,3 +299,114 @@ jobs:
           else
             echo "Sin VIDEO_ID o WORKER_TOKEN; no se envia callback de fallo"
           fi
+
+  stitch:
+    needs: render
+    if: ${{ matrix.chunk_index == 0 && matrix.chunked == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.render.outputs.matrix) }}
+    env:
+      WORKER_URL: ${{ vars.WORKER_URL || 'https://gat.relvidra.workers.dev' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Download chunks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: render-${{ matrix.video_id }}-c*
+          path: ./chunks
+          merge-multiple: true
+
+      - name: Stitch chunks
+        env:
+          VIDEO_ID: ${{ matrix.video_id }}
+        run: |
+          mkdir -p out
+          AUDIO=""
+          if [ -f "./chunks/out/${VIDEO_ID}-audio.wav" ]; then
+            AUDIO="./chunks/out/${VIDEO_ID}-audio.wav"
+          fi
+          if [ -f "./chunks/work/${VIDEO_ID}/job.json" ]; then
+            DUR=$(VIDEO_ID="${VIDEO_ID}" python3 -c 'import json,os; vid=os.environ["VIDEO_ID"]; print(json.load(open(f"./chunks/work/{vid}/job.json"))["duration"])')
+          else
+            DUR="120"
+          fi
+          node core/product/stitch.mjs \
+            --chunks-dir "./chunks/out" \
+            --out "out/${VIDEO_ID}.mp4" \
+            --video-id "${VIDEO_ID}" \
+            --fps 30 \
+            --duration "${DUR}" \
+            --audio "${AUDIO}" \
+            --poster "out/${VIDEO_ID}-poster.webp" \
+            --webp "out/${VIDEO_ID}-preview.webp"
+
+      - name: Upload test artifact (dry run)
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ matrix.video_id }}-final
+          path: |
+            out/${{ matrix.video_id }}.mp4
+            out/${{ matrix.video_id }}-poster.webp
+            out/${{ matrix.video_id }}-preview.webp
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Upload to Google Drive
+        if: ${{ !inputs.dry_run }}
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONFIG }}
+        run: |
+          if [ -z "$RCLONE_CONF" ]; then echo "Falta RCLONE_CONFIG"; exit 1; fi
+          mkdir -p "$HOME/.config/rclone"
+          printf '%s' "$RCLONE_CONF" > "$HOME/.config/rclone/rclone.conf"
+          unset RCLONE_CONFIG
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          rclone copy "out/${VIDEO_ID}.mp4" gdrive:
+          LINK="$(rclone link "gdrive:${VIDEO_ID}.mp4")"
+          echo "DRIVE_LINK=$LINK" >> "$GITHUB_ENV"
+          echo "Video subido a Drive para ${VIDEO_ID}"
+
+      - name: Callback done
+        if: ${{ !inputs.dry_run }}
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          DRIVE_LINK: ${{ env.DRIVE_LINK }}
+        run: |
+          WIDTH=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "out/${VIDEO_ID}.mp4")
+          HEIGHT=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "out/${VIDEO_ID}.mp4")
+          DURATION=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "out/${VIDEO_ID}.mp4")
+          FILESIZE=$(stat -c %s "out/${VIDEO_ID}.mp4")
+          node core/product/callback.mjs \
+            --video-id "$VIDEO_ID" \
+            --status done \
+            --drive-link "$DRIVE_LINK" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --duration-seconds "$DURATION" \
+            --file-size "$FILESIZE" \
+            --content-type video/mp4

@@ -157,10 +157,23 @@ export async function buildProductVideo({
     }
   }
 
-  // 6. Render MP4 + poster + preview
-  const outMp4 = path.join(outAbs, `${job.video_id}.mp4`);
-  const outPoster = path.join(outAbs, `${job.video_id}-poster.webp`);
-  const outWebp = path.join(outAbs, `${job.video_id}-preview.webp`);
+  // Chunk mode (Fase 4): render only a slice of frames; audio is muxed later in stitch.
+  const chunkIndexEnv = process.env.CHUNK_INDEX;
+  const chunkCountEnv = process.env.CHUNK_COUNT;
+  const isChunked = chunkCountEnv !== undefined && Number(chunkCountEnv) > 1;
+  const chunkIndex = isChunked ? Number(chunkIndexEnv || 0) : 0;
+  const chunkCount = isChunked ? Number(chunkCountEnv) : 1;
+  const totalFrames = Math.max(1, Math.round(job.duration * job.fps));
+  const perChunk = Math.ceil(totalFrames / chunkCount);
+  const frameStart = isChunked ? chunkIndex * perChunk : 0;
+  const frameCount = isChunked ? Math.min(perChunk, totalFrames - frameStart) : null;
+
+  // 6. Render MP4 (+ poster + preview only in single mode)
+  const chunkSuffix = isChunked ? `-chunk-${chunkIndex}` : "";
+  const outMp4 = path.join(outAbs, `${job.video_id}${chunkSuffix}.mp4`);
+  const outPoster = isChunked ? null : path.join(outAbs, `${job.video_id}-poster.webp`);
+  const outWebp = isChunked ? null : path.join(outAbs, `${job.video_id}-preview.webp`);
+  const renderAudioPath = isChunked ? null : mixPath;
   await renderExplainer({
     target: composed.html,
     aspect: "9:16",
@@ -170,13 +183,21 @@ export async function buildProductVideo({
     outMp4,
     outWebp,
     outPoster,
-    audioPath: mixPath,
+    audioPath: renderAudioPath,
     workers: Math.max(1, Math.min(4, Number(process.env.RENDER_WORKERS || 2))),
+    frameStart,
+    frameCount,
   });
 
-  // 7. Video QC gate
+  if (isChunked && chunkIndex === 0) {
+    // Persist the mixed audio so the stitch step can mux it.
+    const audioOut = path.join(outAbs, `${job.video_id}-audio.wav`);
+    fs.copyFileSync(mixPath, audioOut);
+  }
+
+  // 7. Video QC gate (skip in chunk mode; QC runs on the stitched final)
   let qc = null;
-  if (!skipQc) {
+  if (!skipQc && !isChunked) {
     qc = await runQcVideo({
       mp4: outMp4,
       aspect: "9:16",
@@ -205,6 +226,13 @@ export async function buildProductVideo({
     captions: srtPath,
     voiceDuration,
     loudness: mixInfo.lufs ?? null,
+    chunkIndex: isChunked ? chunkIndex : null,
+    chunkCount: isChunked ? chunkCount : 1,
+    totalFrames,
+    frameStart: isChunked ? frameStart : 0,
+    frameCount: isChunked ? frameCount : totalFrames,
+    audioFile: isChunked && chunkIndex === 0 ? path.join(outAbs, `${job.video_id}-audio.wav`) : null,
+    isChunked,
     qa: qa ? { passed: qa.passed, aspects: qa.aspects } : null,
     qc: qc ? { passed: qc.passed, metrics: qc.metrics, issues: qc.issues } : null,
   };

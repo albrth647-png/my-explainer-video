@@ -55,6 +55,8 @@ export async function renderExplainer({
   browserInstance = null,
   platform = "",
   workers = 2,
+  frameStart = 0,
+  frameCount = null,
 } = {}) {
   const resolved = resolveTargetUrl(target, "", REPO_ROOT);
   const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: resolved.extraMount });
@@ -90,8 +92,8 @@ export async function renderExplainer({
 
     const totalDur = duration !== null ? Number(duration) : Number(pageMeta.duration) - startTime;
 
-    // 1. Capture Poster if requested
-    if (outPoster) {
+    // 1. Capture Poster if requested (skip in chunk mode)
+    if (outPoster && frameCount === null) {
       fs.mkdirSync(path.dirname(path.resolve(outPoster)), { recursive: true });
       const pTime = posterTime !== null ? Number(posterTime) : Math.min(pageMeta.duration * 0.42, 4.2);
       await page.evaluate((t) => window.seekTo(t), pTime);
@@ -102,8 +104,8 @@ export async function renderExplainer({
       fs.unlinkSync(tmpPng);
     }
 
-    // 2. Capture Animated WebP preview if requested
-    if (outWebp) {
+    // 2. Capture Animated WebP preview if requested (skip in chunk mode)
+    if (outWebp && frameCount === null) {
       fs.mkdirSync(path.dirname(path.resolve(outWebp)), { recursive: true });
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-webp-"));
       if (webpTrailer && pageMeta.duration >= 14) {
@@ -140,6 +142,7 @@ export async function renderExplainer({
       const absOut = path.resolve(outMp4);
       fs.mkdirSync(path.dirname(absOut), { recursive: true });
       const totalFrames = Math.max(1, Math.round(totalDur * fps));
+    const framesToRender = frameCount !== null ? Math.max(1, Number(frameCount)) : totalFrames;
 
       const tmpSilent = audioPath ? `${absOut}.silent.mp4` : absOut;
       const ffArgs = [
@@ -203,7 +206,8 @@ export async function renderExplainer({
 
           (async () => {
             try {
-              for (let f = 0; f < totalFrames; f++) {
+              for (let i = 0; i < framesToRender; i++) {
+                const f = frameStart + i;
                 const t = startTime + f / fps;
                 await page.evaluate((sec) => window.seekTo(sec), t);
                 const buf = await page.screenshot({ type: "jpeg", quality: 92 });
@@ -222,11 +226,11 @@ export async function renderExplainer({
         // Parallel path: N pages render contiguous frame ranges to disk,
         // then stream them in order into a single ffmpeg pipe.
         const framesDir = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-frames-"));
-        const per = Math.ceil(totalFrames / workerCount);
+        const per = Math.ceil(framesToRender / workerCount);
         const ranges = [];
         for (let i = 0; i < workerCount; i++) {
           const start = i * per;
-          const end = Math.min(totalFrames, start + per);
+          const end = Math.min(framesToRender, start + per);
           if (start < end) ranges.push({ start, end });
         }
 
@@ -235,7 +239,8 @@ export async function renderExplainer({
           await Promise.all(
             ranges.map(async ({ start, end }, i) => {
               const { pg } = workersPages[i];
-              for (let f = start; f < end; f++) {
+              for (let j = start; j < end; j++) {
+                const f = frameStart + j;
                 const t = startTime + f / fps;
                 await pg.evaluate((sec) => window.seekTo(sec), t);
                 const buf = await pg.screenshot({ type: "jpeg", quality: 92 });
@@ -259,7 +264,8 @@ export async function renderExplainer({
 
           (async () => {
             try {
-              for (let f = 0; f < totalFrames; f++) {
+              for (let j = 0; j < framesToRender; j++) {
+                const f = frameStart + j;
                 const p = path.join(framesDir, `frame_${String(f).padStart(6, "0")}.jpg`);
                 const buf = fs.readFileSync(p);
                 if (!ff.stdin.write(buf)) {
@@ -406,6 +412,8 @@ Options:
     posterTime: getOpt("--poster-time") ? Number(getOpt("--poster-time")) : null,
     audioPath: getOpt("--audio"),
     workers: Number(getOpt("--workers", "2")),
+    frameStart: Number(getOpt("--frame-start", "0")),
+    frameCount: getOpt("--frame-count") ? Number(getOpt("--frame-count")) : null,
   })
     .then((res) => {
       console.log(JSON.stringify({ ok: true, id: res.meta.id, aspect: res.aspect, outMp4, outWebp, outPoster }));
