@@ -52,7 +52,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
     });
   }
 
-  const countP = MO.expoOut(MO.seg(t, 0.45, 1.5));
+  const countP = Math.min(1, MO.expoOut(MO.seg(t, 0.35, 1.15)));
   const current = Math.round(props.price * countP);
   const priceText = `${props.currency}${current}`;
   const priceY = cardY + cardH * 0.48;

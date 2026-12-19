@@ -53,7 +53,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
     ctx.translate(startX + i * gap, starY);
     ctx.scale(scale, scale);
     ctx.globalAlpha *= p;
-    SH.icon(ctx, "star", 0, 0, starSize, { color: i < rounded ? props.accent : "rgba(255,255,255,0.22)", width: 2.4 });
+    SH.icon(ctx, "star", 0, 0, starSize, { color: i < rounded ? "#FBBF24" : "rgba(255,255,255,0.22)", fill: i < rounded ? "#FBBF24" : undefined, width: 2.4 });
     ctx.restore();
   }
 

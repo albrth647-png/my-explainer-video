@@ -8,6 +8,7 @@ export const defaultProps = {
   textColor: "#FFFFFF",
   align: "center",
   motion: "pop",
+  image: null,
 };
 
 export function validate(props = {}) {
@@ -25,5 +26,6 @@ export function validate(props = {}) {
     textColor: requireColor(p.textColor, "textColor", defaultProps.textColor),
     align: oneOf(p.align, ["center", "left"], "center", "align"),
     motion: oneOf(p.motion, ["pop", "slide", "fade"], "pop", "motion"),
+    image: p.image || null,
   };
 }

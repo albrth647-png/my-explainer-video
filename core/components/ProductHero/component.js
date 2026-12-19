@@ -75,6 +75,11 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
       drawGroundShadow(ctx, photoBox.x + photoBox.w * 0.5, photoBox.y + photoBox.h * 0.94, photoBox.w * 0.34, photoBox.h * 0.06, { alpha: 0.42 });
     }
 
+    const photoScale = 0.82 + 0.18 * enter;
+    ctx.save();
+    ctx.translate(photoBox.x + photoBox.w / 2, photoBox.y + photoBox.h / 2);
+    ctx.scale(photoScale, photoScale);
+    ctx.translate(-(photoBox.x + photoBox.w / 2), -(photoBox.y + photoBox.h / 2));
     if (props.image) {
       drawPhotoContain(ctx, props.image, photoBox, { focusX: props.focusX, focusY: props.focusY });
     } else {
@@ -95,6 +100,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
         role: "label",
       });
     }
+    ctx.restore();
   });
   ctx.restore();
 
@@ -147,7 +153,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   // Price chip near the bottom of the safe area
   if (props.price) {
     const priceEnter = MO.expoOut(MO.seg(t, 0.75, 1.35));
-    const priceY = safe.y + safe.h - (stage.isPortrait ? 118 : 86) + (1 - priceEnter) * 26;
+    const priceY = safe.y + safe.h - (stage.isPortrait ? 178 : 146) + (1 - priceEnter) * 26;
     stage.drawChip(props.price, safe.x + safe.w / 2, priceY, {
       size: stage.isPortrait ? 34 : 30,
       weight: 800,

@@ -50,7 +50,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
     const startX = cx - (5 * gap) / 2 + gap / 2;
     const starY = card.y + (stage.isPortrait ? 66 : 52);
     for (let i = 0; i < 5; i++) {
-      SH.icon(ctx, "star", startX + i * gap, starY, starSize, { color: props.accent });
+      SH.icon(ctx, "star", startX + i * gap, starY, starSize, { color: "#FBBF24", fill: "#FBBF24", width: 2 });
     }
   }
 
@@ -109,10 +109,10 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   const iconSize = stage.isPortrait ? 42 : 36;
   ctx.font = `900 ${stage.isPortrait ? 36 : 31}px Inter, -apple-system, sans-serif`;
   const textW = ctx.measureText(props.cta).width;
-  const gap = 16;
+  const gap = 14;
   const totalW = iconSize + gap + textW;
   const startX = -totalW / 2;
-  SH.icon(ctx, props.icon, startX + iconSize / 2, 0, iconSize, { color: "#041018", alpha: 1 });
+  SH.icon(ctx, props.icon, startX, -iconSize / 2, iconSize, { color: "#041018", alpha: 1, width: 2.6 });
   stage.drawText(props.cta, startX + iconSize + gap, 2, {
     size: stage.isPortrait ? 36 : 31,
     weight: 900,

@@ -11,7 +11,7 @@ A product emerges from a WebGPU aurora background through a WebGL2 displacement 
 
 The shared product stage supplies the reflective floor, ambient light, and camera rig. The demo adds aurora background, displacement kernel, shader transitions, motion blur, and audio-reactive halo. The payload binder accepts the CLI's encoded query and live studio messages. Text fits the normalized payload in either aspect.
 
-## Advanced features used (HyperFrames v0.10.44+)
+## Advanced features used (explainer v4.0.0+)
 
 - WebGPU aurora background (36 shaders, MIT license)
 - data-vfx-chain: displacement-map + wave-warp (WebGL2 kernels)

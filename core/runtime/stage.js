@@ -484,7 +484,7 @@ export class ExplainerStage {
       color = "#FFFFFF",
       accent = "#FACC15",
       size = this.isPortrait ? 38 : 34,
-      y = this.safe.bottom - (this.isPortrait ? 52 : 28),
+      y = this.safe.bottom - (this.isPortrait ? 52 : 28) - 40,
     } = opts;
 
     const enter = Easing.easeOutCubic(clamp((t - active.start) / 0.16, 0, 1));

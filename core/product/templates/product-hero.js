@@ -83,6 +83,7 @@ export function buildProductHeroScenes(job) {
       textColor: palette.text,
       align: "center",
       motion: "pop",
+      imageKey: "photo-1",
     },
   });
   specs.push({
@@ -180,7 +181,7 @@ export function buildProductHeroScenes(job) {
       weight: 0.75,
       props: {
         brand: brandName || "ReelVidra",
-        tagline: product.cta,
+        tagline: "",
         bg: palette.bg,
         accent: palette.accent,
         imageKey: job.logo ? "logo" : null,

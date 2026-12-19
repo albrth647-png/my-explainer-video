@@ -74,7 +74,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
     ctx.arc(iconX, iconY, iconSize * 0.85, 0, Math.PI * 2);
     ctx.fillStyle = props.accent;
     ctx.fill();
-    SH.icon(ctx, "check", iconX, iconY, iconSize, { color: "#041018", width: 3 });
+    SH.icon(ctx, "check", iconX - iconSize / 2, iconY - iconSize / 2, iconSize, { color: "#041018", width: 3 });
 
     stage.drawText(props.benefits[i], card.x + (stage.isPortrait ? 148 : 124), iconY, {
       size: stage.isPortrait ? 34 : 30,

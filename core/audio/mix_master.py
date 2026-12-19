@@ -83,7 +83,7 @@ def build_master_mix(
     bgm_gain: float = 0.28,
     events: list = None,
     voice_path: str = None,
-    voice_offset: float = 0.25,
+    voice_offset: float = 0.0,
 ) -> dict:
     voice_arr = None
     if voice_path and os.path.exists(voice_path):

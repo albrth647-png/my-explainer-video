@@ -60,7 +60,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   const cardW = safe.w * 0.84;
   const cardH = stage.isPortrait ? 230 : 180;
   const cardX = safe.x + (safe.w - cardW) / 2;
-  const cardY = safe.y + safe.h - cardH - (stage.isPortrait ? 42 : 24);
+  const cardY = safe.y + safe.h - cardH - (stage.isPortrait ? 102 : 84);
   const lift = (1 - enter) * 42;
 
   // Arrow from the label card to the magnifier.
