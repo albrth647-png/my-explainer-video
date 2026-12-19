@@ -40,7 +40,8 @@ export function stitchChunks({
   webpPath = null,
   repoRoot = REPO_ROOT,
 } = {}) {
-  if (!chunksDir || !fs.existsSync(chunksDir)) throw new Error(`chunksDir not found: ${chunksDir}`);
+  chunksDir = path.resolve(chunksDir);
+  if (!fs.existsSync(chunksDir)) throw new Error(`chunksDir not found: ${chunksDir}`);
   if (!outMp4) throw new Error("outMp4 is required");
 
   const absOut = path.resolve(outMp4);
