@@ -66,6 +66,8 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   ctx.globalAlpha *= enter;
   withCameraTransform(ctx, cameraTransform(t, W, H, cam), W, H, () => {
     ctx.translate(0, floatY);
+    // Rim light: soft blurred halo behind the product to separate it from the background.
+    SH.glow(ctx, photoBox.x + photoBox.w * 0.5, photoBox.y + photoBox.h * 0.48, photoBox.w * 0.78, props.accent, 0.12);
     // Soft studio spotlight behind the product
     SH.glow(ctx, photoBox.x + photoBox.w * 0.5, photoBox.y + photoBox.h * 0.48, photoBox.w * 0.62, props.accent, 0.16 + 0.06 * Math.sin(t * 1.7));
 
