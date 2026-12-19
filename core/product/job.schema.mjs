@@ -216,7 +216,7 @@ export function validateJob(raw) {
 
   const duration = raw.duration === undefined || raw.duration === null
     ? 30
-    : requireNumber(raw.duration, "duration", { min: 15, max: 60 });
+    : requireNumber(raw.duration, "duration", { min: 15, max: 600 });
   const fps = raw.fps === undefined || raw.fps === null
     ? 30
     : requireNumber(raw.fps, "fps", { min: 24, max: 60, integer: true });
