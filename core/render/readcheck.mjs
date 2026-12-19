@@ -118,6 +118,23 @@ export async function runReadcheck({
           }
         }
 
+        // Slice C: strict caption-vs-component collision check.
+        // Subtitles must never cover titles, prices, chips or feature callouts.
+        const captions = snap.texts.filter((x) => x.role === "caption");
+        const components = snap.texts.filter((x) => x.role && x.role !== "caption" && x.role !== "stamp");
+        for (const cap of captions) {
+          if (cap.alpha < 0.55) continue;
+          for (const comp of components) {
+            if (comp.alpha < 0.55) continue;
+            const ratio = overlapMetrics(cap, comp);
+            if (ratio > 0.1) {
+              issues.push(
+                `[t=${t}s ${normalizeAspect(aspect)}] Caption covers ${comp.role} (${Math.round(ratio * 100)}%): "${cap.text.slice(0, 24)}" over "${comp.text.slice(0, 24)}"`
+              );
+            }
+          }
+        }
+
         const shotPath = path.join(tmpDir, `s_${i}.jpg`);
         fs.writeFileSync(shotPath, await page.screenshot({ type: "jpeg", quality: 75 }));
         shotPaths.push(shotPath);
