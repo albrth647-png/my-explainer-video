@@ -54,6 +54,7 @@ export async function renderExplainer({
   audioPath = null,
   browserInstance = null,
   platform = "",
+  workers = 2,
 } = {}) {
   const resolved = resolveTargetUrl(target, "", REPO_ROOT);
   const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: resolved.extraMount });
@@ -171,33 +172,111 @@ export async function renderExplainer({
         tmpSilent
       );
 
-      await new Promise((resolve, reject) => {
-        const ff = spawn("ffmpeg", ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
-        let errLog = "";
-        ff.stderr.on("data", (d) => (errLog += d.toString()));
-        ff.on("error", reject);
-        ff.on("close", (code) => {
-          if (code === 0) resolve();
-          else reject(new Error(`FFmpeg exited with code ${code}: ${errLog.slice(-500)}`));
+      const fullUrl = `${srv.baseUrl}${resolved.urlPath}?aspect=${encodeURIComponent(normAspect)}&capture=1${platform ? `&platform=${encodeURIComponent(normalizePlatform(platform))}` : ""}${resolved.extraQuery ? `&${resolved.extraQuery}` : ""}`;
+      const workerCount = Math.max(1, Math.min(4, Number(workers) || 1));
+      const useParallel = workerCount > 1 && totalFrames >= workerCount * 4;
+
+      async function setupWorkerPage() {
+        const ctx = await browser.newContext({
+          viewport: { width: baseW, height: baseH },
+          deviceScaleFactor: scale,
+        });
+        const pg = await ctx.newPage();
+        await pg.goto(fullUrl, { waitUntil: "networkidle", timeout: 30000 });
+        await pg.waitForFunction(() => window.READY === true && typeof window.seekTo === "function", null, {
+          timeout: 15000,
+        });
+        return { ctx, pg };
+      }
+
+      if (!useParallel) {
+        // Sequential path: pipe frames straight to ffmpeg (no disk).
+        await new Promise((resolve, reject) => {
+          const ff = spawn("ffmpeg", ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
+          let errLog = "";
+          ff.stderr.on("data", (d) => (errLog += d.toString()));
+          ff.on("error", reject);
+          ff.on("close", (code) => {
+            if (code === 0) resolve();
+            else reject(new Error(`FFmpeg exited with code ${code}: ${errLog.slice(-500)}`));
+          });
+
+          (async () => {
+            try {
+              for (let f = 0; f < totalFrames; f++) {
+                const t = startTime + f / fps;
+                await page.evaluate((sec) => window.seekTo(sec), t);
+                const buf = await page.screenshot({ type: "jpeg", quality: 92 });
+                if (!ff.stdin.write(buf)) {
+                  await new Promise((r) => ff.stdin.once("drain", r));
+                }
+              }
+              ff.stdin.end();
+            } catch (e) {
+              ff.kill("SIGKILL");
+              reject(e);
+            }
+          })();
+        });
+      } else {
+        // Parallel path: N pages render contiguous frame ranges to disk,
+        // then stream them in order into a single ffmpeg pipe.
+        const framesDir = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-frames-"));
+        const per = Math.ceil(totalFrames / workerCount);
+        const ranges = [];
+        for (let i = 0; i < workerCount; i++) {
+          const start = i * per;
+          const end = Math.min(totalFrames, start + per);
+          if (start < end) ranges.push({ start, end });
+        }
+
+        const workersPages = await Promise.all(ranges.map(() => setupWorkerPage()));
+        try {
+          await Promise.all(
+            ranges.map(async ({ start, end }, i) => {
+              const { pg } = workersPages[i];
+              for (let f = start; f < end; f++) {
+                const t = startTime + f / fps;
+                await pg.evaluate((sec) => window.seekTo(sec), t);
+                const buf = await pg.screenshot({ type: "jpeg", quality: 92 });
+                fs.writeFileSync(path.join(framesDir, `frame_${String(f).padStart(6, "0")}.jpg`), buf);
+              }
+            })
+          );
+        } finally {
+          await Promise.all(workersPages.map(({ ctx }) => ctx.close().catch(() => {})));
+        }
+
+        await new Promise((resolve, reject) => {
+          const ff = spawn("ffmpeg", ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
+          let errLog = "";
+          ff.stderr.on("data", (d) => (errLog += d.toString()));
+          ff.on("error", reject);
+          ff.on("close", (code) => {
+            if (code === 0) resolve();
+            else reject(new Error(`FFmpeg exited with code ${code}: ${errLog.slice(-500)}`));
+          });
+
+          (async () => {
+            try {
+              for (let f = 0; f < totalFrames; f++) {
+                const p = path.join(framesDir, `frame_${String(f).padStart(6, "0")}.jpg`);
+                const buf = fs.readFileSync(p);
+                if (!ff.stdin.write(buf)) {
+                  await new Promise((r) => ff.stdin.once("drain", r));
+                }
+                try { fs.unlinkSync(p); } catch {}
+              }
+              ff.stdin.end();
+            } catch (e) {
+              ff.kill("SIGKILL");
+              reject(e);
+            }
+          })();
         });
 
-        (async () => {
-          try {
-            for (let f = 0; f < totalFrames; f++) {
-              const t = startTime + f / fps;
-              await page.evaluate((sec) => window.seekTo(sec), t);
-              const buf = await page.screenshot({ type: "jpeg", quality: 92 });
-              if (!ff.stdin.write(buf)) {
-                await new Promise((r) => ff.stdin.once("drain", r));
-              }
-            }
-            ff.stdin.end();
-          } catch (e) {
-            ff.kill("SIGKILL");
-            reject(e);
-          }
-        })();
-      });
+        try { fs.rmSync(framesDir, { recursive: true, force: true }); } catch {}
+      }
 
       if (audioPath && fs.existsSync(audioPath)) {
         execFileSync("ffmpeg", [
@@ -297,7 +376,8 @@ Options:
   --webp-dur <sec>        Animated WebP duration (default: 5.0)
   --poster <path.webp>    Output static WebP poster path
   --poster-time <sec>     Timestamp for poster frame
-  --audio <path.wav>      Optional audio track to mux into MP4`);
+  --audio <path.wav>      Optional audio track to mux into MP4
+  --workers <number>      Parallel browser pages for MP4 frames (default: 2)`);
     process.exit(0);
   }
 
@@ -325,6 +405,7 @@ Options:
     outPoster,
     posterTime: getOpt("--poster-time") ? Number(getOpt("--poster-time")) : null,
     audioPath: getOpt("--audio"),
+    workers: Number(getOpt("--workers", "2")),
   })
     .then((res) => {
       console.log(JSON.stringify({ ok: true, id: res.meta.id, aspect: res.aspect, outMp4, outWebp, outPoster }));
