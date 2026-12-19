@@ -77,8 +77,10 @@ export async function buildProductVideo({
     const firstPhoto = assets.photos[0];
     if (firstPhoto && firstPhoto.mode === "cutout") {
       try {
+        const detailCutout = assets.photos[1] && assets.photos[1].mode === "cutout" ? assets.photoFiles[1] : null;
         const composedScenes = prepareSceneImages({
           cutoutFile: assets.photoFiles[0],
+          detailCutoutFile: detailCutout,
           outDir: path.join(workDir, "prepared", "scenes"),
           background: job.background,
           repoRoot,

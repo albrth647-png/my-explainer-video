@@ -14,6 +14,7 @@ export const DEFAULT_SCENES = ["hero", "zoom", "lifestyle", "detail", "cta"];
 
 export function prepareSceneImages({
   cutoutFile,
+  detailCutoutFile = null,
   outDir,
   background = "auto",
   scenes = DEFAULT_SCENES,
@@ -43,6 +44,9 @@ export function prepareSceneImages({
     "--width", String(width),
     "--height", String(height),
   ];
+  if (detailCutoutFile && fs.existsSync(detailCutoutFile)) {
+    args.push("--detail-cutout", path.resolve(detailCutoutFile));
+  }
   const res = spawnSync(pyBin, args, { encoding: "utf-8", maxBuffer: 16 * 1024 * 1024 });
   const stdout = String(res.stdout || "").trim();
   const lastLine = stdout.split(/\r?\n/).filter(Boolean).pop() || "";
@@ -85,6 +89,7 @@ if (isDirectCliRun(import.meta.url)) {
   try {
     const res = prepareSceneImages({
       cutoutFile: getOpt(args, "--cutout"),
+      detailCutoutFile: getOpt(args, "--detail-cutout"),
       outDir: getOpt(args, "--out-dir"),
       background: getOpt(args, "--background", "auto"),
       scenes: getOpt(args, "--scenes", DEFAULT_SCENES.join(",")).split(",").map((s) => s.trim()).filter(Boolean),

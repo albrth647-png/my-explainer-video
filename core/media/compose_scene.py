@@ -243,6 +243,7 @@ def compose_one(cutout_path: str, scene_id: str, background_id: str, spec: dict,
 def main():
     parser = argparse.ArgumentParser(description="Compose product cutout over catalog backgrounds")
     parser.add_argument("--cutout", required=True, help="Product cutout PNG (RGBA) from rembg")
+    parser.add_argument("--detail-cutout", default=None, help="Optional second cutout for the detail scene (a real close-up photo)")
     parser.add_argument("--manifest", required=True, help="Background catalog manifest.json")
     parser.add_argument("--out-dir", required=True, help="Directory for scene PNG files")
     parser.add_argument("--scenes", default=DEFAULT_SCENES, help="Comma-separated scene ids")
@@ -265,6 +266,7 @@ def main():
         if override != "auto" and override not in backgrounds:
             raise ValueError(f"unknown background: {override}")
 
+        detail_cutout = args.detail_cutout if args.detail_cutout and os.path.isfile(args.detail_cutout) else args.cutout
         scene_ids = [s.strip() for s in str(args.scenes).split(",") if s.strip()]
         results = []
         for scene_id in scene_ids:
@@ -276,9 +278,10 @@ def main():
             if bg_id not in backgrounds:
                 raise ValueError(f"background not found in manifest: {bg_id}")
             out_path = os.path.join(args.out_dir, f"scene-{scene_id}.png")
+            source = detail_cutout if scene_id == "detail" else args.cutout
             results.append(
                 compose_one(
-                    args.cutout, scene_id, bg_id, backgrounds[bg_id], manifest_dir,
+                    source, scene_id, bg_id, backgrounds[bg_id], manifest_dir,
                     out_path, args.width, args.height,
                 )
             )

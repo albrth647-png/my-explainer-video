@@ -143,7 +143,7 @@ function validateProduct(raw) {
 function validatePhotos(raw) {
   if (!Array.isArray(raw)) fail("must be an array", "photos");
   if (raw.length < 1) fail("must contain at least one photo", "photos");
-  if (raw.length > 5) fail("must contain at most 5 photos", "photos");
+  if (raw.length > 8) fail("must contain at most 8 photos", "photos");
   return raw.map((item, i) => {
     assertObject(item, `photos[${i}]`);
     rejectUnknownKeys(item, PHOTO_KEYS, `photos[${i}]`);

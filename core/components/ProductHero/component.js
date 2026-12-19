@@ -58,7 +58,7 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   const cam = props.motion === "kenburns"
     ? { kind: "kenburns", from: [0.03, -0.02, 1.0], to: [-0.03, 0.02, 1.12], dur: d, ease: (x) => x * x * (3 - 2 * x) }
     : props.motion === "breath"
-      ? { kind: "zoom", from: 1.0, to: 1.035, center: [-0.02, 0.02], dur: d, loop: 0, ease: (x) => x * x * (3 - 2 * x) }
+      ? { kind: "breath", from: 1.0, to: 1.035 }
       : { kind: "static" };
 
   const floatY = Math.sin(t * 1.2) * 8;

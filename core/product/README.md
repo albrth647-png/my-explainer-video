@@ -24,7 +24,7 @@ Campos obligatorios:
 
 - `video_id`: letras, números, `_` y `-` (máx. 80).
 - `product.title`, `product.benefits` (1–3), `product.cta`.
-- `photos`: 1–5 fotos; cada una con `path` relativo al repo o URL `https://` permitida.
+- `photos`: 1–8 fotos; cada una con `path` relativo al repo o URL `https://` permitida. La primera es la principal (hero, zoom, lifestyle, cta); si hay una segunda foto recortada, se usa para la escena `detail`.
 - `script`: texto de voz (máx. 2000 caracteres).
 - `duration`: 15–60 s.
 

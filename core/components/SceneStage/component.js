@@ -25,9 +25,9 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   const cam = props.motion === "kenburns"
     ? { kind: "kenburns", from: [0.025, -0.015, 1.0], to: [-0.025, 0.015, 1.10], dur: d, ease: (x) => x * x * (3 - 2 * x) }
     : props.motion === "zoom"
-      ? { kind: "zoom", from: 1.0, to: 1.14, center: [0, 0.02], dur: d, ease: (x) => x * x * (3 - 2 * x) }
+      ? { kind: "kenburns", from: [0, 0, 1.0], to: [0, 0, 1.14], dur: d, ease: (x) => x * x * (3 - 2 * x) }
       : props.motion === "breath"
-        ? { kind: "zoom", from: 1.0, to: 1.04, center: [-0.02, 0.02], dur: d, loop: 0, ease: (x) => x * x * (3 - 2 * x) }
+        ? { kind: "breath", from: 1.0, to: 1.04 }
         : { kind: "static" };
 
   if (props.image) {
