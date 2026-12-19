@@ -21,9 +21,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: render-product-${{ github.ref }}
-  cancel-in-progress: false
+# Sin grupo concurrency compartido: cada dispatch (1 video) corre en su propio runner.
+# Un group por ref serializaria los runs y solo renderizaria 1 video a la vez.
 
 jobs:
   plan:
@@ -69,8 +68,8 @@ jobs:
 
           if not items:
               raise SystemExit('No hay jobs para renderizar')
-          if len(items) > 10:
-              raise SystemExit('Se permiten como maximo 10 jobs por ejecucion')
+          if len(items) > 20:
+              raise SystemExit('Se permiten como maximo 20 jobs por ejecucion')
 
           include = []
           for idx, job in enumerate(items):
@@ -93,7 +92,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 20
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       WORKER_URL: ${{ vars.WORKER_URL || 'https://gat.relvidra.workers.dev' }}
