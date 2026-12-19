@@ -1,0 +1,56 @@
+{
+  "video_id": "vid_soundcore_q20i",
+  "template": "product-hero",
+  "sceneStyle": "photo-scenes",
+  "product": {
+    "title": "Soundcore Q20i",
+    "price": "$39.99",
+    "compareAt": "$69.99",
+    "benefits": [
+      "Cancelación de ruido híbrida",
+      "40 horas de batería con ANC",
+      "Conecta dos equipos a la vez"
+    ],
+    "cta": "Compra ahora",
+    "hook": "Silencio donde más lo necesitas",
+    "rating": 4.5,
+    "reviews": "83,617 reseñas verificadas",
+    "benefitTitle": "Hecho para tu día a día",
+    "featureTitle": "Detalle que marca la diferencia",
+    "featureDetail": "Almohadillas cómodas y 40 horas de batería.",
+    "brand": "Soundcore"
+  },
+  "photos": [
+    {
+      "path": "core/product/examples/photos/soundcore-q20i/hero.jpg",
+      "cutout": true
+    },
+    {
+      "path": "core/product/examples/photos/soundcore-q20i/front.jpg",
+      "cutout": true
+    },
+    {
+      "path": "core/product/examples/photos/soundcore-q20i/side.jpg",
+      "cutout": true
+    }
+  ],
+  "palette": {
+    "bg": "#0B1020",
+    "accent": "#22D3EE",
+    "text": "#FFFFFF"
+  },
+  "voice": "es-MX-DaliaNeural",
+  "lang": "es",
+  "script": "¿Ruido en todas partes? El Soundcore Q20i lo apaga. Cancelación de ruido híbrida, cuarenta horas de batería y conexión a dos equipos a la vez. Cuatro punto cinco estrellas y más de ochenta mil reseñas. Aprovecha el precio de hoy en Amazon y pide el tuyo.",
+  "duration": 22,
+  "fps": 30,
+  "size": [1080, 1920],
+  "music": "editorial_pulse",
+  "platform": "tiktok",
+  "aspect": "9:16",
+  "events": [
+    { "t": 0.4, "sfx": "whoosh", "gain": 0.5 },
+    { "t": 2.2, "sfx": "pop", "gain": 0.45 },
+    { "t": 20.4, "sfx": "chime", "gain": 0.4 }
+  ]
+}
