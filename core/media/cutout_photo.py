@@ -38,7 +38,21 @@ def try_cutout(im: Image.Image) -> Image.Image:
         out = out.convert("RGBA")
     if out.getbbox() is None:
         raise RuntimeError("rembg produced an empty cutout")
-    return out
+    return clean_matte(out)
+
+
+def clean_matte(image: Image.Image) -> Image.Image:
+    """Drop low-alpha backdrop haze and tighten the matte to avoid a light halo."""
+    r, g, b, a = image.convert("RGBA").split()
+    # rembg often leaves a faint veil (about 5-20% alpha) of the old backdrop.
+    a = a.point(lambda v: 0 if v < 40 else (255 if v > 232 else int(round((v - 40) * 255 / 192))))
+    # Erode one pixel and soften the step so the light fringe does not show.
+    a = a.filter(ImageFilter.MinFilter(3))
+    a = a.filter(ImageFilter.GaussianBlur(0.6))
+    cleaned = Image.merge("RGBA", (r, g, b, a))
+    if cleaned.getbbox() is None:
+        raise RuntimeError("cutout matte cleanup removed every pixel")
+    return cleaned
 
 
 def fit_size(src_w: int, src_h: int, max_w: int, max_h: int) -> tuple:

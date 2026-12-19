@@ -86,6 +86,36 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
     });
   }
 
+  // Optional compare-at price, struck through under the main price.
+  if (props.compareAt && props.price) {
+    const cmpP = MO.expoOut(MO.seg(t, 0.55, 1.3));
+    const cmpSize = stage.isPortrait ? 36 : 30;
+    const cmpY = card.y + card.h * 0.61;
+    ctx.save();
+    ctx.font = `700 ${cmpSize}px Inter, -apple-system, sans-serif`;
+    const cmpW = ctx.measureText(props.compareAt).width;
+    ctx.restore();
+    stage.drawText(props.compareAt, cx, cmpY, {
+      size: cmpSize,
+      weight: 700,
+      color: "rgba(255,255,255,0.62)",
+      align: "center",
+      baseline: "middle",
+      maxWidth: card.w * 0.6,
+      alpha: cmpP,
+      role: "meta",
+    });
+    ctx.save();
+    ctx.globalAlpha = cmpP;
+    ctx.strokeStyle = "rgba(255,255,255,0.72)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - cmpW / 2 - 6, cmpY);
+    ctx.lineTo(cx + cmpW / 2 + 6, cmpY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // CTA button with pulse
   const btnW = Math.min(card.w * 0.76, 620);
   const btnH = stage.isPortrait ? 104 : 90;

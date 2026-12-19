@@ -40,7 +40,7 @@ SCENE_LAYOUT = {
         "max_w": 0.54, "max_h": 0.42, "x": 0.54, "baseline": 0.72, "shadow": 0.36, "crop": None,
     },
     "detail": {
-        "max_w": 0.88, "max_h": 0.54, "x": 0.50, "baseline": 0.78, "shadow": 0.30, "crop": "label",
+        "max_w": 0.86, "max_h": 0.56, "x": 0.50, "baseline": 0.70, "shadow": 0.30, "crop": "label",
     },
     "cta": {
         "max_w": 0.48, "max_h": 0.34, "x": 0.50, "baseline": 0.63, "shadow": 0.32, "crop": None,

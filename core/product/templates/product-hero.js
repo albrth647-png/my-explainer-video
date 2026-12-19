@@ -166,6 +166,7 @@ export function buildProductHeroScenes(job) {
     props: {
       title: product.title,
       price: product.price || "",
+      compareAt: compareValue !== null && compareValue > priceValue ? product.compareAt : "",
       cta: product.cta,
       bg: palette.bg,
       accent: palette.accent,

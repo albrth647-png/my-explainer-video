@@ -16,8 +16,13 @@ import time
 
 MAX_ATTEMPTS = 3
 RETRY_DELAY_SECONDS = 1.5
-MAX_CUE_WORDS = 7
-MAX_CUE_CHARS = 56
+MAX_CUE_WORDS = 6
+MAX_CUE_CHARS = 48
+
+LEAD_PUNCT = "¿¡\"'«(["
+TRAIL_PUNCT = ".,;:!?…\"'»)]"
+SENTENCE_END = (".", "!", "?", "…", "。", "！", "？")
+CLAUSE_END = (",", ";", ":", "—")
 
 DEFAULT_VOICES = {
     "es": "es-MX-DaliaNeural",
@@ -94,9 +99,59 @@ def _cue_char_len(words: list) -> int:
     return sum(len(str(w.get("text", ""))) for w in words) + max(0, len(words) - 1)
 
 
-def group_words_to_cues(words: list, max_words: int = MAX_CUE_WORDS, max_chars: int = MAX_CUE_CHARS) -> list:
+def _split_script_tokens(script: str) -> list:
+    """Split the original script into words with their leading/trailing punctuation."""
+    tokens = []
+    for raw in str(script or "").split():
+        lead = ""
+        trail = ""
+        word = raw
+        while word and word[0] in LEAD_PUNCT:
+            lead += word[0]
+            word = word[1:]
+        while word and word[-1] in TRAIL_PUNCT:
+            trail = word[-1] + trail
+            word = word[:-1]
+        if word:
+            tokens.append({"base": word.lower(), "lead": lead, "trail": trail})
+    return tokens
+
+
+def attach_script_punctuation(words: list, script: str) -> list:
+    """Edge TTS word boundaries drop punctuation. Recover it from the script."""
+    tokens = _split_script_tokens(script)
+    if not tokens or not words:
+        return words
+    positional = len(tokens) == len(words)
+    out = []
+    cursor = 0
+    for index, w in enumerate(words):
+        raw = str(w.get("text") or "").strip()
+        clean = raw.lower().strip(LEAD_PUNCT + TRAIL_PUNCT)
+        match = None
+        for j in range(cursor, min(len(tokens), cursor + 4)):
+            if tokens[j]["base"] == clean:
+                match = j
+                break
+        if match is None and positional:
+            match = index
+        if match is None:
+            out.append(dict(w))
+            continue
+        token = tokens[match]
+        cursor = match + 1
+        item = dict(w)
+        item["text"] = f"{token['lead']}{raw}{token['trail']}"
+        out.append(item)
+    return out
+
+
+def group_words_to_cues(words: list, max_words: int = MAX_CUE_WORDS, max_chars: int = MAX_CUE_CHARS,
+                        script: str = None) -> list:
     if not words:
         return []
+    if script:
+        words = attach_script_punctuation(words, script)
     cues = []
     buf = []
 
@@ -111,8 +166,11 @@ def group_words_to_cues(words: list, max_words: int = MAX_CUE_WORDS, max_chars: 
 
     for w in words:
         buf.append(w)
-        punct = w["text"].endswith((".", "!", "?", ",", ";", ":", "。", "！", "？"))
-        if len(buf) >= max_words or _cue_char_len(buf) >= max_chars or (punct and len(buf) >= 3):
+        text = str(w.get("text") or "")
+        ends_sentence = text.endswith(SENTENCE_END)
+        ends_clause = text.endswith(CLAUSE_END)
+        if (ends_sentence or len(buf) >= max_words or _cue_char_len(buf) >= max_chars
+                or (ends_clause and len(buf) >= 3)):
             flush()
     if buf:
         flush()
@@ -152,7 +210,7 @@ def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: s
             words, sentences = asyncio.run(synthesize_edge_tts(text, chosen_voice, rate, pitch, tmp_mp3))
             if not os.path.exists(tmp_mp3) or os.path.getsize(tmp_mp3) <= 512:
                 raise RuntimeError("Edge TTS returned an empty audio stream")
-            cues = group_words_to_cues(words) if words else [
+            cues = group_words_to_cues(words, script=text) if words else [
                 {"start": s["start"], "end": s["end"], "text": s["text"]} for s in sentences
             ]
             if not cues:

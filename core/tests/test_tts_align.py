@@ -42,6 +42,29 @@ class TtsAlignTests(unittest.TestCase):
     def test_group_words_empty(self):
         self.assertEqual(tts_align.group_words_to_cues([]), [])
 
+    def test_group_words_recovers_script_punctuation(self):
+        script = "¿Ruido en todas partes? El Q20i lo apaga. Cuatro punto cinco estrellas."
+        words = [
+            {"text": "Ruido", "start": 0.0, "end": 0.2},
+            {"text": "en", "start": 0.2, "end": 0.3},
+            {"text": "todas", "start": 0.3, "end": 0.5},
+            {"text": "partes", "start": 0.5, "end": 0.8},
+            {"text": "El", "start": 0.9, "end": 1.0},
+            {"text": "Q20i", "start": 1.0, "end": 1.2},
+            {"text": "lo", "start": 1.2, "end": 1.3},
+            {"text": "apaga", "start": 1.3, "end": 1.6},
+            {"text": "Cuatro", "start": 1.7, "end": 1.9},
+            {"text": "punto", "start": 1.9, "end": 2.0},
+            {"text": "cinco", "start": 2.0, "end": 2.2},
+            {"text": "estrellas", "start": 2.2, "end": 2.6},
+        ]
+        cues = tts_align.group_words_to_cues(words, script=script)
+        self.assertEqual([c["text"] for c in cues], [
+            "¿Ruido en todas partes?",
+            "El Q20i lo apaga.",
+            "Cuatro punto cinco estrellas.",
+        ])
+
     def test_write_srt(self):
         import tempfile
         cues = [{"start": 0.0, "end": 1.0, "text": "Hola"}]

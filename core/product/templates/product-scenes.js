@@ -74,7 +74,7 @@ export function buildProductScenes(job) {
         bg: palette.bg,
         accent: palette.accent,
         focusX: 0.5,
-        focusY: 0.45,
+        focusY: 0.55,
         zoom: 1.45,
         imageKey: "scene:detail",
       },
@@ -86,6 +86,7 @@ export function buildProductScenes(job) {
       props: {
         title: product.title,
         price: product.price || "",
+        compareAt: product.compareAt && product.price ? product.compareAt : "",
         cta: product.cta,
         bg: palette.bg,
         accent: palette.accent,
