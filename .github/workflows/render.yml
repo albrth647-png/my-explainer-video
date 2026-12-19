@@ -252,7 +252,7 @@ jobs:
         if: ${{ inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
-          name: render-${{ matrix.video_id }}-c${{ matrix.chunk_index }}
+          name: render-${{ matrix.video_id }}-c${{ matrix.chunk_index }}-extras
           path: |
             out/${{ matrix.video_id }}-poster.webp
             out/${{ matrix.video_id }}-preview.webp
