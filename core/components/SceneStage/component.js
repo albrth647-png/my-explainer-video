@@ -42,22 +42,25 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
   const hasTitle = Boolean(props.title);
   const hasBottom = Boolean(props.subtitle || props.price);
 
-  // Soft scrims so text stays readable over light or busy backdrops.
+  // Scrims so text keeps a >= 4.5:1 contrast over light or busy backdrops.
   if (props.scrim && hasTitle) {
     ctx.save();
-    const top = ctx.createLinearGradient(0, 0, 0, safe.y + safe.h * 0.2);
-    top.addColorStop(0, "rgba(3,6,12,0.62)");
+    const topEnd = safe.y + safe.h * 0.32;
+    const top = ctx.createLinearGradient(0, 0, 0, topEnd);
+    top.addColorStop(0, "rgba(3,6,12,0.82)");
+    top.addColorStop(0.75, "rgba(3,6,12,0.58)");
     top.addColorStop(1, "rgba(3,6,12,0)");
     ctx.fillStyle = top;
-    ctx.fillRect(0, 0, W, safe.y + safe.h * 0.2);
+    ctx.fillRect(0, 0, W, topEnd);
     ctx.restore();
   }
   if (props.scrim && hasBottom) {
     ctx.save();
-    const bottomStart = safe.y + safe.h * 0.78;
+    const bottomStart = safe.y + safe.h * 0.70;
     const bottom = ctx.createLinearGradient(0, bottomStart, 0, H);
     bottom.addColorStop(0, "rgba(3,6,12,0)");
-    bottom.addColorStop(1, "rgba(3,6,12,0.66)");
+    bottom.addColorStop(0.5, "rgba(3,6,12,0.55)");
+    bottom.addColorStop(1, "rgba(3,6,12,0.82)");
     ctx.fillStyle = bottom;
     ctx.fillRect(0, bottomStart, W, H - bottomStart);
     ctx.restore();
@@ -90,6 +93,8 @@ export function draw(stage, rawProps, t = 0, duration = 6) {
       maxWidth: safe.w * 0.86,
       alpha: enter,
       role: "subtitle",
+      shadowBlur: 14,
+      shadowColor: "rgba(0,0,0,0.6)",
     });
   }
   if (props.price) {

@@ -232,7 +232,7 @@ for s in samples:
         ratio = (max(ltext, lbg) + 0.05) / (min(ltext, lbg) + 0.05)
         threshold = 3.0 if height >= 28 else 4.5
         if ratio < threshold:
-            contrast_issues.append({"time": s["t"], "text": box.get("text", ""), "ratio": ratio, "height": height})
+            contrast_issues.append({"time": s["t"], "text": box.get("text", ""), "ratio": round(float(ratio), 2), "height": height})
 
 stds = [float(a.std()) for a in arrs]
 diffs = [float(np.abs(arrs[i + 1] - arrs[i]).mean()) for i in range(len(arrs) - 1)] if len(arrs) > 1 else [10.0]
