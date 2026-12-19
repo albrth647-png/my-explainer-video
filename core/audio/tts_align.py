@@ -68,10 +68,10 @@ def write_srt(cues: list, srt_path: str):
         f.write("\n".join(lines))
 
 
-async def synthesize_edge_tts(text: str, voice: str, rate: str, out_mp3: str):
+async def synthesize_edge_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: str):
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, voice=voice, rate=rate, boundary="WordBoundary")
+    communicate = edge_tts.Communicate(text, voice=voice, rate=rate, pitch=pitch, boundary="WordBoundary")
     words = []
     sentences = []
     with open(out_mp3, "wb") as audio_f:
@@ -134,7 +134,7 @@ def probe_duration(media_path: str) -> float:
 
 
 def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: str = None,
-                       lang: str = "es", voice: str = None, rate: str = "+0%") -> dict:
+                       lang: str = "es", voice: str = None, rate: str = "+0%", pitch: str = "+0Hz") -> dict:
     chosen_voice = resolve_voice(lang, voice)
     os.makedirs(os.path.dirname(os.path.abspath(out_wav)), exist_ok=True)
 
@@ -149,7 +149,7 @@ def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: s
         try:
             with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tf:
                 tmp_mp3 = tf.name
-            words, sentences = asyncio.run(synthesize_edge_tts(text, chosen_voice, rate, tmp_mp3))
+            words, sentences = asyncio.run(synthesize_edge_tts(text, chosen_voice, rate, pitch, tmp_mp3))
             if not os.path.exists(tmp_mp3) or os.path.getsize(tmp_mp3) <= 512:
                 raise RuntimeError("Edge TTS returned an empty audio stream")
             cues = group_words_to_cues(words) if words else [
@@ -209,7 +209,8 @@ def main():
     p.add_argument("--script-file", help="Path to text file containing narration")
     p.add_argument("--lang", default="es", help="Language preset: es, es-female, es-male, en, en-female, zh, zh-female")
     p.add_argument("--voice", default=None, help="Explicit edge-tts voice name (default: es-MX-DaliaNeural)")
-    p.add_argument("--rate", default="+0%", help="Speech rate adjustment, e.g. +5%%")
+    p.add_argument("--rate", default="+0%", help="Speech rate adjustment, e.g. +8%%")
+    p.add_argument("--pitch", default="+0Hz", help="Pitch adjustment, e.g. +2Hz")
     p.add_argument("--out-wav", required=True, help="Output 48kHz stereo WAV path")
     p.add_argument("--out-json", default=None, help="Output aligned captions JSON path")
     p.add_argument("--out-srt", default=None, help="Output SRT subtitle path")
@@ -231,6 +232,7 @@ def main():
             lang=args.lang,
             voice=args.voice,
             rate=args.rate,
+            pitch=args.pitch,
         )
     except RuntimeError as exc:
         print(f"TTS error: {exc}", flush=True)

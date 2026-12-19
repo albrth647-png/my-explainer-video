@@ -106,6 +106,8 @@ export async function buildProductVideo({
     "--script-file", scriptPath,
     "--lang", job.lang,
     "--voice", job.voice,
+    "--rate", "+8%",
+    "--pitch", "+2Hz",
     "--out-wav", voicePath,
     "--out-srt", srtPath,
     "--out-json", captionsPath,
@@ -133,7 +135,23 @@ export async function buildProductVideo({
   // 4. Audio master
   const eventsPath = path.join(workDir, "events.json");
   const mixPath = path.join(workDir, "mix.wav");
-  fs.writeFileSync(eventsPath, JSON.stringify(job.events || []), "utf-8");
+  // Inject a subtle whoosh SFX at every scene boundary (review: motion & voice slice).
+  let sceneList = [];
+  try {
+    if (effectiveJob.sceneStyle === "photo-scenes") {
+      const mod = await import("./templates/product-scenes.js");
+      sceneList = mod.buildProductScenes(effectiveJob);
+    } else {
+      const mod = await import("./templates/product-hero.js");
+      sceneList = mod.buildProductHeroScenes(effectiveJob);
+    }
+  } catch (err) {
+    console.error(`Whoosh event injection skipped: ${err?.message || err}`);
+    sceneList = [];
+  }
+  const whooshEvents = sceneList.map((s) => ({ t: Number(s.start.toFixed(3)), sfx: "whoosh", gain: 0.3, pan: 0 }));
+  const mergedEvents = [...(job.events || []), ...whooshEvents];
+  fs.writeFileSync(eventsPath, JSON.stringify(mergedEvents), "utf-8");
   const mixStdout = runPython(path.join(repoRoot, "core/audio/mix_master.py"), [
     "--duration", String(job.duration),
     "--bgm", job.music,
