@@ -1,0 +1,80 @@
+name: Render promo video
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Modo de prueba: publica el MP4 como artefacto de 1 dia'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VIDEO_ID: promo-pixel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg rclone fonts-dejavu-core
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet -r requirements.txt
+
+      - name: Prepare output dir
+        run: mkdir -p out
+
+      - name: Render promo
+        run: |
+          node core/build-film.mjs promociones_de_videos/promo.html \
+            --aspect 9:16 \
+            --platform tiktok \
+            --fps 30 \
+            --out "out/${VIDEO_ID}.mp4" \
+            --webp "out/${VIDEO_ID}-preview.webp" \
+            --poster "out/${VIDEO_ID}-poster.webp"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ env.VIDEO_ID }}
+          path: |
+            out/${{ env.VIDEO_ID }}.mp4
+            out/${{ env.VIDEO_ID }}-poster.webp
+            out/${{ env.VIDEO_ID }}-preview.webp
+          retention-days: 1
+          if-no-files-found: error
