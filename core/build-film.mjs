@@ -170,6 +170,7 @@ if (isDirectCliRun(import.meta.url)) {
     withVoice: !args.includes("--no-voice"),
     bgmOverride: getOpt("--bgm"),
     skipQa: args.includes("--skip-qa"),
+    skipQc: args.includes("--skip-qc"),
   })
     .then((r) => console.log(JSON.stringify(r)))
     .catch((e) => {

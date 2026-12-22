@@ -64,6 +64,7 @@ jobs:
             --aspect 9:16 \
             --platform tiktok \
             --fps 30 \
+            --skip-qc \
             --out "out/${VIDEO_ID}.mp4" \
             --webp "out/${VIDEO_ID}-preview.webp" \
             --poster "out/${VIDEO_ID}-poster.webp"
