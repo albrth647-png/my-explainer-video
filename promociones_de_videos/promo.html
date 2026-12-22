@@ -307,6 +307,7 @@
 
   // ---------- Background street ----------
   function drawStreet(ctx, W, H, t) {
+    const scroll = (t * 18) % 180;
     // sky
     const g = ctx.createLinearGradient(0, 0, 0, H * 0.55);
     g.addColorStop(0, C.skyTop);
@@ -325,7 +326,7 @@
     for (let i = 0; i < 6; i++) {
       const bw = 120 + (i % 3) * 40;
       const bh = 180 + (i % 4) * 60;
-      const x = i * 180 - 40;
+      const x = i * 180 - 40 - scroll * 0.5;
       ctx.fillRect(x, H * 0.55 - bh, bw, bh);
     }
     // buildings near
@@ -333,7 +334,7 @@
     for (let i = 0; i < 4; i++) {
       const bw = 160 + (i % 2) * 60;
       const bh = 240 + (i % 3) * 80;
-      const x = i * 260 - 60;
+      const x = i * 260 - 60 - scroll;
       ctx.fillRect(x, H * 0.55 - bh, bw, bh);
     }
     // windows
@@ -430,14 +431,6 @@
   stage.start((t) => {
     const { ctx, W, H, isPortrait, safe } = stage;
     const { index: sceneIdx, localT } = resolveScene(t, SCENES);
-
-    // Continuous camera motion (avoids freeze and aids scene changes).
-    const zoom = 1 + 0.012 * Math.sin(t * 0.7);
-    const panX = Math.sin(t * 0.5) * 8;
-    ctx.save();
-    ctx.translate(W * 0.5, H * 0.5);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-W * 0.5 + panX, 0);
 
     // Background
     drawStreet(ctx, W, H, t);
@@ -575,7 +568,6 @@
     });
 
     drawCutTransition(stage, t, [3.0, 8.0, 15.0, 22.0, 27.0], "shutter", { color: C.outline, secondary: C.orange, window: 0.18 });
-    ctx.restore();
   });
 </script>
 </body>
