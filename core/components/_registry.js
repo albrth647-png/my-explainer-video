@@ -28,6 +28,8 @@ import * as SceneStageComponent from "./SceneStage/component.js";
 import * as SceneStageSchema from "./SceneStage/schema.js";
 import * as CaptionsComponent from "./Captions/component.js";
 import * as CaptionsSchema from "./Captions/schema.js";
+import * as PixelCharacterComponent from "./PixelCharacter/component.js";
+import * as PixelCharacterSchema from "./PixelCharacter/schema.js";
 import * as TransitionsComponent from "./Transitions/component.js";
 import * as TransitionsSchema from "./Transitions/schema.js";
 
@@ -48,6 +50,7 @@ export const registry = {
   StarRating: entry(StarRatingComponent, StarRatingSchema),
   StepFlow: entry(StepFlowComponent, StepFlowSchema),
   Transitions: entry(TransitionsComponent, TransitionsSchema),
+  PixelCharacter: entry(PixelCharacterComponent, PixelCharacterSchema),
   Captions: entry(CaptionsComponent, CaptionsSchema),
   Backgrounds: entry(BackgroundsComponent, BackgroundsSchema),
   BadgeLoop: entry(BadgeLoopComponent, BadgeLoopSchema),

@@ -1,0 +1,46 @@
+{
+  "video_id": "vid_pixel_moderno_120s",
+  "template": "pixel-hero",
+  "product": {
+    "title": "Mascota Pixel Moderna",
+    "price": "$299",
+    "compareAt": "$399",
+    "benefits": [
+      "Animacion fluida y moderna",
+      "Personaje con vida propia",
+      "Calidad pixel art nitida"
+    ],
+    "cta": "Compra ahora",
+    "hook": "Tu mascota, con vida",
+    "rating": 4.9,
+    "reviews": "1,200 reseñas verificadas",
+    "benefitTitle": "Por que elegirla",
+    "featureTitle": "Detalle que marca la diferencia",
+    "featureDetail": "Acabado resistente y facil de limpiar.",
+    "brand": "ReelVidra"
+  },
+  "photos": [
+    {
+      "path": "core/product/examples/producto.png",
+      "cutout": true
+    }
+  ],
+  "palette": {
+    "bg": "#0b1020",
+    "accent": "#22d3ee",
+    "text": "#ffffff"
+  },
+  "voice": "es-MX-DaliaNeural",
+  "lang": "es",
+  "script": "Conoce a tu nueva mascota pixel. Una animacion moderna con movimiento real y personajes con vida propia. Cada frame esta dibujado a mano para que se vea nitido en cualquier pantalla. Su paleta limitada hace que los colores brillen sin cansar la vista. Incluye poses de reposo, caminata y habla para que nunca se vea estatica. Ideal para videos cortos, redes sociales y presentaciones. Aprovecha el precio especial de hoy y llevala contigo.",
+  "duration": 120,
+  "fps": 30,
+  "size": [1080, 1920],
+  "music": "editorial_pulse",
+  "platform": "tiktok",
+  "aspect": "9:16",
+  "events": [
+    { "t": 0.4, "sfx": "whoosh", "gain": 0.5 },
+    { "t": 2.0, "sfx": "pop", "gain": 0.45 }
+  ]
+}

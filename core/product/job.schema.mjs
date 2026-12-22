@@ -212,7 +212,7 @@ export function validateJob(raw) {
   if (!VIDEO_ID.test(videoId)) fail("only letters, numbers, _ and - are allowed", "video_id");
 
   const template = raw.template === undefined || raw.template === null ? "product-hero" : String(raw.template).trim();
-  if (template !== "product-hero") fail("unsupported template (use product-hero)", "template");
+  if (!["product-hero", "pixel-hero"].includes(template)) fail("unsupported template (use product-hero or pixel-hero)", "template");
 
   const duration = raw.duration === undefined || raw.duration === null
     ? 30

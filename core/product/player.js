@@ -6,8 +6,9 @@
 
 import { ExplainerStage } from "../runtime/stage.js";
 import { registry } from "../components/_registry.js";
-import { buildProductHeroScenes, getSceneAt } from "./templates/product-hero.js";
+import { buildProductHeroScenes, getSceneAt as getSceneAtHero } from "./templates/product-hero.js";
 import { buildProductScenes } from "./templates/product-scenes.js";
+import { buildPixelHeroScenes } from "./templates/pixel-hero.js";
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -56,8 +57,15 @@ function drawTransitionDip(stage, scenes, t, color) {
 
 export async function startProductVideo(job, captions = []) {
   if (!job || !job.product) throw new Error("Missing product job");
-  const usePhotoScenes = job.sceneStyle === "photo-scenes" && Array.isArray(job.scenes) && job.scenes.length > 0;
-  const scenes = usePhotoScenes ? buildProductScenes(job) : buildProductHeroScenes(job);
+  const template = String(job.template || "product-hero").trim();
+  let scenes;
+  if (template === "pixel-hero") {
+    scenes = buildPixelHeroScenes(job);
+  } else {
+    const usePhotoScenes = job.sceneStyle === "photo-scenes" && Array.isArray(job.scenes) && job.scenes.length > 0;
+    scenes = usePhotoScenes ? buildProductScenes(job) : buildProductHeroScenes(job);
+  }
+
   const stage = new ExplainerStage({
     aspect: job.aspect || "9:16",
     platform: job.platform || "tiktok",
@@ -73,7 +81,7 @@ export async function startProductVideo(job, captions = []) {
   const images = await Promise.all((job.photos || []).map((photo) => loadImage(photo.src)));
   const logo = job.logo ? await loadImage(job.logo) : null;
   const sceneImages = {};
-  if (usePhotoScenes) {
+  if (job.sceneStyle === "photo-scenes" && Array.isArray(job.scenes)) {
     await Promise.all((job.scenes || []).map(async (scene) => {
       sceneImages[scene.id] = await loadImage(scene.src);
     }));
@@ -83,12 +91,24 @@ export async function startProductVideo(job, captions = []) {
     resolvedProps: resolveSceneProps(scene, { images, logo, sceneImages }),
   }));
 
+  // pixel-hero uses its own getSceneAt (single scene, localTime = t)
+  const getSceneAtFn = (scs, time) => {
+    if (template === "pixel-hero") {
+      const clamped = Math.max(0, Math.min(Number(time) || 0, scs.length ? scs[scs.length - 1].end : 0));
+      return { scene: scs[0], index: 0, localTime: clamped };
+    }
+    // fallback to product-hero getSceneAt
+    return getSceneAtHero(scs, time);
+  };
+
   stage.start((t) => {
-    const { scene, localTime } = getSceneAt(preparedScenes, t);
+    const { scene, localTime } = getSceneAtFn(preparedScenes, t);
     const entry = registry[scene.component];
     if (!entry) throw new Error(`Unknown component in product timeline: ${scene.component}`);
     entry.draw(stage, scene.resolvedProps, localTime, scene.duration);
-    drawTransitionDip(stage, preparedScenes, t, job.palette?.bg || "#0B1020");
+    if (template !== "pixel-hero") {
+      drawTransitionDip(stage, preparedScenes, t, job.palette?.bg || "#0B1020");
+    }
     if (captions && captions.length) {
       stage.drawCaptions(t, captions, {
         accent: job.palette?.accent || "#22D3EE",
