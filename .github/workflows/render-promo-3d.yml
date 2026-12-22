@@ -1,0 +1,130 @@
+name: Render Promo Pixel 3D (Full)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Perfil de calidad"
+        default: "quality"
+        type: choice
+        options: [quality, fast]
+
+jobs:
+  render-chunk:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chunk: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          wget -q https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz
+          tar -xf blender-4.2.0-linux-x64.tar.xz
+          sudo mv blender-4.2.0-linux-x64 /opt/blender
+          sudo ln -s /opt/blender/blender /usr/local/bin/blender
+          blender --version | head -1
+
+      - name: Render chunk
+        run: |
+          START=$(( ${{ matrix.chunk }} * 45 + 1 ))
+          END=$(( ${{ matrix.chunk }} * 45 + 45 ))
+          mkdir -p "renders/chunk_${{ matrix.chunk }}"
+          blender -b --python promociones_de_videos/promo_pixel_scene.py \
+            -s $START -e $END -a \
+            -o "renders/chunk_${{ matrix.chunk }}/frame_####.png"
+          FRAME_COUNT=$(ls renders/chunk_${{ matrix.chunk }}/*.png | wc -l)
+          echo "Chunk ${{ matrix.chunk }}: $FRAME_COUNT frames rendered"
+          if [ "$FRAME_COUNT" -ne 45 ]; then
+            echo "ERROR: Expected 45 frames, got $FRAME_COUNT"
+            exit 1
+          fi
+
+      - name: Upload frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-chunk-${{ matrix.chunk }}
+          path: renders/chunk_${{ matrix.chunk }}/
+
+  stitch:
+    needs: render-chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download all frames
+        uses: actions/download-artifact@v4
+        with:
+          path: renders/
+          pattern: frames-chunk-*
+          merge-multiple: true
+
+      - name: Assemble frame list
+        run: |
+          mkdir -p out
+          # Armar lista de frames en orden
+          > frames.txt
+          for i in $(seq -w 0 19); do
+            for f in $(ls renders/chunk_${i}/frame_*.png | sort); do
+              echo "file '$f'" >> frames.txt
+            done
+          done
+          TOTAL=$(wc -l < frames.txt)
+          echo "Total frames in list: $TOTAL"
+          if [ "$TOTAL" -ne 900 ]; then
+            echo "ERROR: Expected 900 frames, got $TOTAL"
+            exit 1
+          fi
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Generate audio
+        run: |
+          # Narración con Edge TTS
+          pip install edge-tts 2>/dev/null || true
+          # Si hay guion, generar voz; sino usar audio existente
+          if [ -f "promociones_de_videos/audio/narration.wav" ]; then
+            echo "Usando narración existente"
+          else
+            echo "Generando narración con Edge TTS..."
+            python3 -c "
+            import edge_tts, asyncio
+            text = 'Este estilo de video vende y se viraliza. Comenta PIXEL para saber mas.'
+            async def main():
+                comm = edge_tts.Communicate(text, 'es-MX-DaliaNeural')
+                await comm.save('promociones_de_videos/audio/narration.mp3')
+            asyncio.run(main())
+            " || echo "Edge TTS no disponible, usando audio existente"
+          fi
+
+      - name: Stitch + audio
+        run: |
+          # Buscar audio existente o generado
+          AUDIO=""
+          if [ -f "promociones_de_videos/audio/mix.wav" ]; then
+            AUDIO="promociones_de_videos/audio/mix.wav"
+          elif [ -f "promociones_de_videos/audio/narration.mp3" ]; then
+            AUDIO="promociones_de_videos/audio/narration.mp3"
+          fi
+
+          if [ -n "$AUDIO" ]; then
+            ffmpeg -f concat -safe 0 -i frames.txt \
+              -i "$AUDIO" \
+              -c:v libx264 -preset slow -crf 18 \
+              -c:a aac -b:a 192k \
+              -shortest out/promo-pixel-3d.mp4
+          else
+            ffmpeg -f concat -safe 0 -i frames.txt \
+              -c:v libx264 -preset slow -crf 18 \
+              out/promo-pixel-3d.mp4
+          fi
+          ls -lh out/promo-pixel-3d.mp4
+
+      - name: Upload final video
+        uses: actions/upload-artifact@v4
+        with:
+          name: promo-pixel-3d
+          path: out/promo-pixel-3d.mp4
+          retention-days: 14

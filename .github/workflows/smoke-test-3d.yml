@@ -1,0 +1,61 @@
+name: Smoke Test 3D (Blender Cycles CPU)
+
+on:
+  workflow_dispatch:
+    inputs:
+      frames:
+        description: "Cantidad de frames a renderizar"
+        required: false
+        default: "15"
+      samples:
+        description: "Samples de Cycles"
+        required: false
+        default: "16"
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          wget -q https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz
+          tar -xf blender-4.2.0-linux-x64.tar.xz
+          sudo mv blender-4.2.0-linux-x64 /opt/blender
+          sudo ln -s /opt/blender/blender /usr/local/bin/blender
+          blender --version | head -1
+
+      - name: Render smoke test
+        run: |
+          START=$(date +%s)
+          FRAMES=${{ github.event.inputs.frames || '15' }}
+          echo "Frames: $FRAMES"
+          mkdir -p /tmp/smoke_out
+          blender -b --python promociones_de_videos/smoke_test_scene.py \
+            -s 1 -e $FRAMES -a \
+            -o /tmp/smoke_out/smoke_####.png
+          END=$(date +%s)
+          ELAPSED=$((END - START))
+          echo "========================================="
+          echo "ELAPSED: ${ELAPSED} seconds for ${FRAMES} frames"
+          echo "PER FRAME: $((ELAPSED / FRAMES)) seconds"
+          echo "========================================="
+          ls -lh /tmp/smoke_out/ | head -5
+          echo "Total frames: $(ls /tmp/smoke_out/*.png | wc -l)"
+
+      - name: Upload frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-frames
+          path: /tmp/smoke_out/*.png
+          retention-days: 7
+
+      - name: Summary
+        run: |
+          FRAMES=${{ github.event.inputs.frames || '15' }}
+          echo "Smoke test completado."
+          echo "Descarga los frames del artifact para verificar calidad visual."
+          echo "Si el tiempo por frame es aceptable, proceder con el render completo."
