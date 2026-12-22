@@ -520,7 +520,7 @@
 
     // Text per scene (top third)
     const textY = safe.y + 80;
-    const textOpts = { size: isPortrait ? 56 : 48, weight: 900, color: C.white, align: "center", baseline: "middle", maxWidth: safe.w * 0.9, shadowBlur: 14, shadowColor: "rgba(0,0,0,0.6)", family: DISPLAY };
+    const textOpts = { size: isPortrait ? 56 : 48, weight: 900, color: C.white, align: "center", baseline: "middle", maxWidth: safe.w * 0.9, shadowBlur: 20, shadowColor: "rgba(0,0,0,0.8)", family: DISPLAY };
     let onScreenText = "";
     if (sceneIdx === 0) onScreenText = "¿Tu video se ve viejo?";
     else if (sceneIdx === 1) onScreenText = "Este estilo se viraliza.";
@@ -531,8 +531,8 @@
     if (onScreenText) {
       const ta = (sceneIdx === 3) ? clamp((t - 15) / 0.3, 0, 1) : 1;
       ctx.save();
-      ctx.globalAlpha = ta * 0.7;
-      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.globalAlpha = ta * 0.85;
+      ctx.fillStyle = "rgba(0,0,0,0.85)";
       roundRect(ctx, safe.x + safe.w * 0.05, textY - 44, safe.w * 0.9, 88, 16);
       ctx.fill();
       ctx.restore();
@@ -546,8 +546,8 @@
     if (sceneIdx === 5) {
       const ca = clamp((t - 27.2) / 0.3, 0, 1);
       ctx.save();
-      ctx.globalAlpha = ca * 0.7;
-      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.globalAlpha = ca * 0.85;
+      ctx.fillStyle = "rgba(0,0,0,0.85)";
       roundRect(ctx, safe.x + safe.w * 0.07, safe.y + safe.h - 100, safe.w * 0.86, 80, 16);
       ctx.fill();
       ctx.restore();
